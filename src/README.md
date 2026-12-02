@@ -1,0 +1,1 @@
+React and TypeScript dashboard for the Tauri desktop application. Snapshot types live in `types/telemetry.ts`. The desktop client polls cached telemetry, and the UI keeps bounded chart history and alert events in memory for the session.

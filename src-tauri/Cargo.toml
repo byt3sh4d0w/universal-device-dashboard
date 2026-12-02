@@ -1,0 +1,44 @@
+[package]
+name = "universal-device-dashboard"
+version = "0.1.0"
+description = "Local system telemetry for Windows and Linux"
+edition = "2024"
+rust-version = "1.95"
+
+[lib]
+name = "universal_device_dashboard"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "universal-device-dashboard"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = []
+desktop = ["dep:tauri", "dep:tauri-build"]
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+tauri = { version = "2", optional = true , features = [] }
+tracing = "0.1"
+
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+sysinfo = { version = "=0.40.3", default-features = false, features = ["disk", "network", "system"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Devices_Display", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties",
+    "Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
+    "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_WiFi", "Win32_Networking_WinSock",
+    "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl",
+    "Win32_System_Performance", "Win32_System_Power", "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time",
+] }
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true , features = [] }
+
+[dev-dependencies]
+serde_json = "1"

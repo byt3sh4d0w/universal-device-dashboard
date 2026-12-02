@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "local-dashboard",
+  "description": "Only the local main window may read cached telemetry and change the bounded collection interval.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-get-snapshot", "allow-list-devices", "allow-set-refresh-interval"]
+}

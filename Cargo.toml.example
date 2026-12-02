@@ -1,0 +1,3 @@
+# Historical reference: GTK was superseded by the user-approved Tauri migration.
+# The active Rust manifest is src-tauri/Cargo.toml.
+# See docs/UNIVERSAL_MIGRATION.md and docs/DECISIONS.md (ADR-006).

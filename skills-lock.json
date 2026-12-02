@@ -1,0 +1,299 @@
+{
+  "version": 2,
+  "skills": {
+    "awesome-accessibility-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-accessibility-audit/SKILL.md",
+      "computedHash": "9b31d4c9d5b7d02c5c20a4e2d0164eaaad6400d3060c1f6bf6221f00e06a344e"
+    },
+    "awesome-agents-md-generator": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-agents-md-generator/SKILL.md",
+      "computedHash": "cc66b1704bd468672825d42a99318586093e2b198187c70cce5b539ed1cd16b5"
+    },
+    "awesome-api-design": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-api-design/SKILL.md",
+      "computedHash": "c3e17529a4ac955e75932ff5c279d444e9c8393c801b4116c68a91565a01680e"
+    },
+    "awesome-architecture-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-architecture-audit/SKILL.md",
+      "computedHash": "8c120460d6e8b8d494bb51b08e2ffef39ae83da9174f92412a8c65917440b1cf"
+    },
+    "awesome-bug-fix": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-bug-fix/SKILL.md",
+      "computedHash": "65454ddd048e04caa91aafbfdc3a368864f992e6e76bcc85bfae7c4425d7fdc5"
+    },
+    "awesome-claims-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-claims-audit/SKILL.md",
+      "computedHash": "7adbf3c9dd33cc355a360d455fe2b53d525aab473419cd4c91148ebe72d5f68a"
+    },
+    "awesome-code-cleanup": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-code-cleanup/SKILL.md",
+      "computedHash": "abdfc014449bb125e25d69b64b9d2a5ab705575a88a4657a096fbdbcce0bf224"
+    },
+    "awesome-code-docs": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-code-docs/SKILL.md",
+      "computedHash": "2fa994378cfb9e54be074c87a580f4431f0038fd4ae5bbde07ff32333c7dfd32"
+    },
+    "awesome-code-explainer": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-code-explainer/SKILL.md",
+      "computedHash": "3d8e8edee00df804fc409328d8a4b2d9361019980ce92ad2ae268827d871aa08"
+    },
+    "awesome-code-review": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-code-review/SKILL.md",
+      "computedHash": "b9c6de35f746d0e8f99544736fea49e61c196c2259ac2fd173145d361f0abf5b"
+    },
+    "awesome-code-review-feedback": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-code-review-feedback/SKILL.md",
+      "computedHash": "08af55ef2ed172d6beb30e847c196973f7480b91adb045adcd142ae07b25b949"
+    },
+    "awesome-code-review-jury": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-code-review-jury/SKILL.md",
+      "computedHash": "7e07e23b2891e01736b60f66b428ee192bddb642c0fac193c23dd05eba034181"
+    },
+    "awesome-code-standards": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-code-standards/SKILL.md",
+      "computedHash": "ac6e30a052cf14b1b3a6fbc6a1323ba26a44c18c72203b48613b640c46840026"
+    },
+    "awesome-content-campaign": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-content-campaign/SKILL.md",
+      "computedHash": "a7885281dbb123b40bca7fa9a0905e13cdea3636978229ebd8b9d2316e8cdfd0"
+    },
+    "awesome-content-image-adapter": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-content-image-adapter/SKILL.md",
+      "computedHash": "de7ee4170cfd08e9f08ad5f55d89196b20af28bb458eaa747857e90ffbf5a0f9"
+    },
+    "awesome-content-publisher": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-content-publisher/SKILL.md",
+      "computedHash": "e93c463ff654c25c3605fc049dff0b9a0c0f94210cc81cb43706ab81434995ee"
+    },
+    "awesome-content-repurpose": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-content-repurpose/SKILL.md",
+      "computedHash": "79b5e209def55b3afceeb1403d1ab6def2dc9f6e45b067396547198be05ef373"
+    },
+    "awesome-content-voice": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-content-voice/SKILL.md",
+      "computedHash": "8178be25390d40adda41b4c66e3ea2315986dd40381ebb838b8068a387e66898"
+    },
+    "awesome-copywriting": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-copywriting/SKILL.md",
+      "computedHash": "547edb0c3b31d211fcfc29685d3ef92012bb0ecaa8f73b1697d7a062fd80a5c8"
+    },
+    "awesome-database-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-database-audit/SKILL.md",
+      "computedHash": "b3c4fc9fc1c4ceff950a9e476d23b4d85b7c490726d59e42b59bc47203ead5f3"
+    },
+    "awesome-dependency-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-dependency-audit/SKILL.md",
+      "computedHash": "76243e057039a1c1fa1bb87700174a4f7251663e464a0b6909a16993e5700cc2"
+    },
+    "awesome-dependency-upgrade": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-dependency-upgrade/SKILL.md",
+      "computedHash": "3852b74518f1a7f54be41d1d81cc27445b55ca4e7ad65a12f13f92572e490faf"
+    },
+    "awesome-design-doc": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-design-doc/SKILL.md",
+      "computedHash": "b858bf287e02fa411a205be9c38d3a0554f0316991627b9cb6c2acc30842bf6b"
+    },
+    "awesome-document-style": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-document-style/SKILL.md",
+      "computedHash": "3bdba5c047450ad0a034334e10c23cadef464d78e85930a037d6c6a235ab21d8"
+    },
+    "awesome-error-standards": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-error-standards/SKILL.md",
+      "computedHash": "cab75b41f21c5833d9addd8219a70b8c03e4fdd823cfbec725c2f3fd633427b6"
+    },
+    "awesome-git-author-rewrite": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-git-author-rewrite/SKILL.md",
+      "computedHash": "091d0651bb49a6ba58a66c4f381969fef360e7e41b3e0eb3c55acdeb2ca2dcb3"
+    },
+    "awesome-git-commit-plan": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-git-commit-plan/SKILL.md",
+      "computedHash": "8e9f63d1ce97509e421536d6ac6ee4be5371945c5d720c7f1e6d41e2829bd407"
+    },
+    "awesome-git-history-rebuild": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-git-history-rebuild/SKILL.md",
+      "computedHash": "c7efc6d3932ee176454e5d86d8022b4d1170d879d536b37ab91c7c37fb4bf2cc"
+    },
+    "awesome-git-history-reset": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-git-history-reset/SKILL.md",
+      "computedHash": "55939fa0adb4eab0fb68c302b6b3626d2b315d7783eed0d8e816a143bb708a05"
+    },
+    "awesome-git-history-salvage": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-git-history-salvage/SKILL.md",
+      "computedHash": "378ae5afae13338e173ebb1e15dadbd650fd34f6e6f213cd1795cfa6a0f3c5c7"
+    },
+    "awesome-grammar-check": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-grammar-check/SKILL.md",
+      "computedHash": "12ffd14962ff452c499a47b8eb00be64ba74aa8cb56d4125d1e518f7df21131f"
+    },
+    "awesome-humanize-en": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-humanize-en/SKILL.md",
+      "computedHash": "507e3061e3000cd5344c44d2628d093cc069a08fb8347f8cde27e065ffc84d1f"
+    },
+    "awesome-landing-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-landing-audit/SKILL.md",
+      "computedHash": "68febbf06d0bfea5f0d22d3ba49c1d2e243f4df12d3ad4f3fed3820f2098d16f"
+    },
+    "awesome-leak-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-leak-audit/SKILL.md",
+      "computedHash": "358e5a9c3d0a3772bcb9f795df15ca5e01d8a430fed31d39552f137484f616ae"
+    },
+    "awesome-logging-standards": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-logging-standards/SKILL.md",
+      "computedHash": "f0219adcb964be866e3fc06cc5522bab94795bd1f6e7c1026c6102e63edfc929"
+    },
+    "awesome-pentest": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-pentest/SKILL.md",
+      "computedHash": "8ccc75527da8b47899178cdf6c9b641fdf6270daaf5f4ebdbc3c62c9cb38a30f"
+    },
+    "awesome-performance-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-performance-audit/SKILL.md",
+      "computedHash": "510959a1090b6c28e17c60491b34837e0dc0e942df5d6353e154a59d988ebbe1"
+    },
+    "awesome-plan-simplify": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-plan-simplify/SKILL.md",
+      "computedHash": "a8b14994856383a1b9f0efb1945240b801ee206cfdfb6f388ea1c8b90cf2151d"
+    },
+    "awesome-privacy-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-privacy-audit/SKILL.md",
+      "computedHash": "2985b380b2ccae362f29fa72eff9a3f7ff79b487e104acddc5162c8339afd4e1"
+    },
+    "awesome-regression-sweep": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-regression-sweep/SKILL.md",
+      "computedHash": "f7aed41b4e8bf0b5dade259bbb3d49dbbe5324e91de4ac75a02eef7f4c9ec478"
+    },
+    "awesome-root-cause": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-root-cause/SKILL.md",
+      "computedHash": "e239f6580d67d20fd7a63aa7c7cf53d8e2aa8692d21b511372e18b3437268c4b"
+    },
+    "awesome-security-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-security-audit/SKILL.md",
+      "computedHash": "2ce8cce502d636ea91f72347f0afbc3d6d52dbe0fb7d2a4aeaf3b1805ea13424"
+    },
+    "awesome-seo-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-seo-audit/SKILL.md",
+      "computedHash": "613ff16995e67c4da752646dfea17971a571728223e9c6c66b6f51b1d402cceb"
+    },
+    "awesome-skills-purge": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-skills-purge/SKILL.md",
+      "computedHash": "4d3eda050b50a191cca16179067ce8a7a4d7fdbaf3d2c1b1daafeeda28f58bbd"
+    },
+    "awesome-slop-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-slop-audit/SKILL.md",
+      "computedHash": "e705447cafc92d79e796d6ee35fbe087d61d1f5d460f6cf231e11d9008f32b57"
+    },
+    "awesome-style-mimic": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-style-mimic/SKILL.md",
+      "computedHash": "50d0b4e941aa057aa28423741aa92fea162037819e5d9c78b7f839a6b9b134c7"
+    },
+    "awesome-test-gap-audit": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-test-gap-audit/SKILL.md",
+      "computedHash": "390394ff1584b06c6f4e2b24bb4f42fca8a89de72a8198e04f2226ee86f1f9ac"
+    },
+    "awesome-test-writing": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-test-writing/SKILL.md",
+      "computedHash": "6c300fb23229f356fc4905887b00cf8a301b636a4c1c5eeb56198715c063de56"
+    },
+    "awesome-translate-ru-en": {
+      "source": "khasky/awesome-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/awesome-translate-ru-en/SKILL.md",
+      "computedHash": "f7faed2353c5523f646b3bafaba5289160947f06c74e939ae3c0e165445828ec"
+    }
+  }
+}
