@@ -17,7 +17,7 @@ Versions below were read from installed package metadata or Cargo.lock during th
 | sysinfo | 0.40.3 | MIT | Safe native system API abstraction, explicitly pinned |
 | serde | 1.0.229 | MIT OR Apache-2.0 | Typed snapshot serialization |
 | tracing | 0.1.44 | MIT | Outcome-only diagnostics, no process payload logging |
-| Vitest | 3.2.7 | MIT | Frontend behavioral tests |
+| Vitest | 5.1.0 | MIT | Frontend behavioral tests |
 | Testing Library React / DOM | 16.3.3 / 10.4.2 | MIT | User-visible interaction tests |
 | jsdom | 27.4.0 | MIT | Test DOM, not production runtime |
 
