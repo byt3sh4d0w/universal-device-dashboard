@@ -123,7 +123,8 @@ The [verification record](docs/TEST_RESULTS.md) includes 21 frontend tests, thre
 | System internals | [Architecture](ARCHITECTURE.md) · [Data sources](DATA_SOURCES.md) · [API](API.md) · [Database design](DATABASE.md) |
 | Verification and release | [Test results](docs/TEST_RESULTS.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Packaging](packaging/README.md) |
 | Development history | [Migration spec](docs/UNIVERSAL_MIGRATION.md) · [Implementation plan](IMPLEMENTATION_PLAN.md) · [Implementation checklist](IMPLEMENTATION_CHECKLIST.md) · [Project audit](docs/PROJECT_AUDIT.md) · [Bug fixes](docs/BUG_FIX_REPORT.md) |
-| Contributor workflow | [Contributor instructions](AGENTS.md) · [Workflow prompts](PROMPTS.md) |
+| Community | [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md) |
+| Contributor workflow | [Project instructions](AGENTS.md) · [Workflow prompts](PROMPTS.md) |
 
 ## License
 
