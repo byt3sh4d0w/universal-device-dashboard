@@ -1,5 +1,7 @@
 # Universal Device Dashboard
 
+Licensed under the [MIT License](LICENSE). Copyright (c) 2026 Ayush Sharma.
+
 **Work in progress.** Windows development builds and live telemetry have been verified using MSYS2 UCRT64 and the Rust GNU toolchain. Linux collectors are implemented, with Linux desktop build and runtime verification pending. Installers and other device platforms remain pending.
 
 The app includes live CPU, memory, GPU where available, storage and network charts, detail views, process search and sorting, configurable process columns, local process inspection menus, capability discovery, session alerts and settings. Services, application inventory, process termination and remote monitoring are unsupported. Latest recorded frontend verification passed 21 tests and the TypeScript/Vite production build. Historical reports below describe earlier milestones.
