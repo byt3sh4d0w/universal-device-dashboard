@@ -1,37 +1,47 @@
+<div align="center">
+
+<img src="src-tauri/icons/icon.png" alt="Universal Device Dashboard icon" width="96">
+
 # Universal Device Dashboard
 
-<img src="src-tauri/icons/icon.png" alt="Universal Device Dashboard icon" width="80">
+**See what your computer is doing, from live resource usage to individual processes.**
 
-A desktop dashboard for monitoring the computer you’re using. See live resource usage, inspect running processes, and check which metrics your device supports.
+![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-7c5cfc)
+![Tauri 2](https://img.shields.io/badge/desktop-Tauri%202-24c8db)
+![Rust and React](https://img.shields.io/badge/stack-Rust%20%2B%20React-475569)
+[![MIT License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 
-**Version 0.1.0 · Development preview · MIT licensed**
+[Quick start](#quick-start) · [Usage](#usage) · [Platform support](#platform-support) · [Architecture](#architecture) · [Testing](#testing)
 
-[Get started](#quick-start) · [Platform support](#platform-support) · [Project documentation](#project-documentation) · [License](LICENSE)
+</div>
 
-## Features
+**Development preview.** Windows development launch and live telemetry are verified with MSYS2 UCRT64. Linux collectors are implemented and awaiting a native desktop run. Installers are pending.
 
-- **Performance:** Live CPU, memory, GPU, storage, and network charts with detail views. GPU readings depend on the platform and adapter.
-- **Process inspection:** Sort and search the process table, choose visible columns, and inspect or copy process details.
-- **Device and hardware information:** View local device identity, hardware details, and available telemetry capabilities.
-- **Session controls:** Adjust the sample interval, chart history, theme, and CPU and memory alert thresholds.
+## What you can monitor
 
-## Platform support
-
-| Platform | Status |
+| View | What it shows |
 | --- | --- |
-| Windows | Development launch and live telemetry verified with MSYS2 UCRT64 and Rust GNU. GPU readings verified on Intel UHD Graphics. |
-| Linux | Core collectors implemented. Native desktop build and live verification are pending. |
-| Other devices | macOS, Android, remote devices, and network or IoT devices are future targets. |
+| **Performance** | Live CPU, memory, GPU, storage, and network charts with links to detailed readings. |
+| **Processes** | A searchable, sortable table with configurable columns, CPU and memory shading, and actions to inspect a process or copy its name or PID. |
+| **Storage** | Mounted filesystem capacity and available space, plus disk activity when supported. |
+| **Network** | Traffic and byte counters by interface, with adapter selection and available connection details. |
+| **System, Hardware, and Devices** | Operating system, uptime, processor and memory details, local device identity, and available metric capabilities. |
+| **Alerts and Settings** | Session alerts for CPU or memory threshold crossings, chart history, sampling interval, and light or dark appearance. |
 
-Service and app inventory, process termination, and remote monitoring are pending. Windows installers and packaged Linux builds are also pending. See [platform verification](docs/PLATFORM_SUPPORT.md) and the [release checklist](docs/RELEASE_CHECKLIST.md).
+See the [design guide and visual references](GUI_REFERENCE.md) for the original layout and styling references.
 
 ## Quick start
 
-Use Node.js 24 or another version supported by the lockfile, npm, and Rust 1.95 or newer. Run the commands from the project root after installing the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/).
+Install Node.js 24 and npm, Rust 1.95 or newer, and the [Tauri prerequisites for your platform](https://v2.tauri.app/start/prerequisites/). Clone the repository or use your existing checkout.
+
+```sh
+git clone https://github.com/byt3sh4d0w/universal-device-dashboard.git
+cd universal-device-dashboard
+```
 
 ### Windows with MSYS2 UCRT64
 
-The verified Windows setup uses UCRT64 `gcc` and `windres`. Run in PowerShell and adjust the paths for your installation.
+Use MSYS2 UCRT64 with `gcc` and `windres` available, plus WebView2. Run these commands in PowerShell from the project root. Adjust the paths to match your installation.
 
 ```powershell
 $env:Path = 'C:\msys64\ucrt64\bin;C:\msys64\usr\bin;C:\nodejs;C:\Rust\Cargo\bin;C:\Windows\System32;C:\Windows'
@@ -41,35 +51,80 @@ npm.cmd ci
 npm.cmd run tauri -- dev
 ```
 
-For the MSVC toolchain, install the Visual Studio C++ workload and Windows SDK, select `stable-x86_64-pc-windows-msvc`, and use the same npm commands. The Windows desktop also requires WebView2.
+For MSVC, install the Visual Studio C++ workload and Windows SDK, install and select `stable-x86_64-pc-windows-msvc` with Rustup, and run the same npm commands from PowerShell.
 
 ### Linux
 
-Install Tauri’s Linux dependencies for your distribution, including WebKitGTK 4.1. In a VM, use a checkout on the guest filesystem so Linux installs its own dependencies and build files.
+Install the Linux development dependencies for your distribution, including WebKitGTK 4.1. In a VM, run from a checkout on the guest filesystem so it can build with Linux dependencies.
 
 ```sh
 npm ci
 npm run tauri -- dev
 ```
 
-Keep the development terminal open while using the dashboard. If port 1420 is busy, stop the earlier development session with **Ctrl+C**. `npm run dev` opens a browser preview. Native telemetry requires the Tauri desktop window.
+The desktop command starts Vite and opens the Tauri window. Keep the terminal open while using the app. If port 1420 is busy, stop the earlier development session with **Ctrl+C**. Use `npm run dev` for a browser preview. The Tauri window is required for live readings.
+
+## Usage
+
+1. Start on **Performance** to see the latest readings. Select **Details** on a card to inspect the resource.
+2. Open **Processes** to search by name or PID, sort by CPU or memory, or change the visible columns. Right-click a row or use **⋯** to inspect it or copy details.
+3. Open **Storage** or **Network** to inspect a drive or adapter. Available readings depend on the OS and hardware.
+4. Use **Devices** to check what the collector supports, and **Settings** to change the theme, history window, refresh rate, or alert thresholds.
+
+## Platform support
+
+| Platform | Verification |
+| --- | --- |
+| **Windows** | Live development runtime verified with Rust GNU and MSYS2 UCRT64. GPU telemetry was exercised on Intel UHD Graphics. |
+| **Linux** | Core CPU, memory, storage, network, and process collectors are implemented. Desktop build and runtime verification are pending. Linux GPU telemetry is unsupported. |
+| **Other targets** | macOS, Android, remote devices, and network or IoT devices are future scope. |
+
+Service and application inventories, process termination, and remote monitoring are pending. The [platform evidence](docs/PLATFORM_SUPPORT.md) and [release checklist](docs/RELEASE_CHECKLIST.md) track the remaining verification and packaging work.
 
 ## Architecture
 
-React and TypeScript render the dashboard with Vite, Tailwind CSS, and ECharts. A dedicated Rust worker collects OS readings. The Tauri webview reads cached snapshots and capability data through typed local commands.
+```mermaid
+flowchart LR
+    OS["Operating system APIs and counters"] --> Worker["Rust sampling worker"]
+    Worker --> Cache["Latest telemetry snapshot"]
+    Cache --> IPC["Tauri local commands"]
+    IPC --> UI["React dashboard"]
+```
 
-History and alerts are bounded to the current session. Telemetry stays on the machine. See [Architecture](ARCHITECTURE.md) and [Security model](SECURITY_MODEL.md).
+The Rust worker collects measurements independently of the UI. React and TypeScript use Tauri commands to read cached data. ECharts renders live history, with Vite and Tailwind CSS supporting the frontend.
+
+| Path | Role |
+| --- | --- |
+| [`src/`](src/) | React interface, charts, settings, and typed desktop client |
+| [`src-tauri/`](src-tauri/) | Rust platform collectors, snapshot cache, and desktop commands |
+| [`tests/`](tests/) | Frontend behavior and security configuration checks |
+| [`docs/`](docs/) | Platform evidence, design decisions, and release documentation |
+
+## Security and privacy
+
+Telemetry is read on the local machine with the current user's permissions. Tauri scopes the app's telemetry commands to its main window. Chart history and alerts stay in memory for the session. See the [security model](SECURITY_MODEL.md) and [measurement sources](DATA_SOURCES.md).
+
+## Testing
+
+```sh
+npm test
+node --test tests/security-config.test.mjs
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+```
+
+The [verification record](docs/TEST_RESULTS.md) includes 21 frontend tests, three static security checks, a production frontend build, and earlier Windows Rust and desktop verification. See the [test plan](TEST_PLAN.md) for desktop acceptance criteria.
 
 ## Project documentation
 
-| Topic | Documents |
+| Topic | Where to read more |
 | --- | --- |
-| Product and design | [Requirements](PRD.md), [design](DESIGN.md), [visual references](GUI_REFERENCE.md) |
-| Telemetry and contracts | [Data sources](DATA_SOURCES.md), [API](API.md), [database design](DATABASE.md) |
-| Verification and release | [Test results](docs/TEST_RESULTS.md), [test plan](TEST_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), [packaging](packaging/README.md) |
-| Development history | [Project audit](docs/PROJECT_AUDIT.md), [bug fixes](docs/BUG_FIX_REPORT.md), [migration spec](docs/UNIVERSAL_MIGRATION.md), [implementation plan](IMPLEMENTATION_PLAN.md), [implementation checklist](IMPLEMENTATION_CHECKLIST.md) |
-| Contributor guidance | [Contributor instructions](AGENTS.md), [workflow prompts](PROMPTS.md), [third-party notices](THIRD_PARTY_NOTICES.md) |
+| Product and design | [Requirements](PRD.md) · [Design](DESIGN.md) · [GUI references](GUI_REFERENCE.md) |
+| System internals | [Architecture](ARCHITECTURE.md) · [Data sources](DATA_SOURCES.md) · [API](API.md) · [Database design](DATABASE.md) |
+| Verification and release | [Test results](docs/TEST_RESULTS.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Packaging](packaging/README.md) |
+| Development history | [Migration spec](docs/UNIVERSAL_MIGRATION.md) · [Implementation plan](IMPLEMENTATION_PLAN.md) · [Implementation checklist](IMPLEMENTATION_CHECKLIST.md) · [Project audit](docs/PROJECT_AUDIT.md) · [Bug fixes](docs/BUG_FIX_REPORT.md) |
+| Contributor workflow | [Contributor instructions](AGENTS.md) · [Workflow prompts](PROMPTS.md) |
 
 ## License
 
-Project source is distributed under the [MIT License](LICENSE). Dependencies retain their own licenses. See [Third-party notices](THIRD_PARTY_NOTICES.md).
+The project is licensed under [MIT](LICENSE). Dependencies are covered by their own licenses. See [Third-Party Notices](THIRD_PARTY_NOTICES.md).
