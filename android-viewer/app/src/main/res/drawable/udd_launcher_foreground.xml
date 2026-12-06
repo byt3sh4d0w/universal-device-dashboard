@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Match the monitor and pulse in src-tauri/icons/source.svg inside the launcher safe zone. -->
+    <group android:scaleX="0.32" android:scaleY="0.32"
+        android:translateX="13.04" android:translateY="13.04">
+        <path android:fillColor="#303044" android:strokeColor="#CF94FA" android:strokeWidth="10"
+            android:pathData="M53,48 H203 A16,16 0,0 1,219 64 V164 A16,16 0,0 1,203 180 H53 A16,16 0,0 1,37 164 V64 A16,16 0,0 1,53 48 Z" />
+        <path android:strokeColor="#CF94FA" android:strokeWidth="10"
+            android:strokeLineJoin="round" android:strokeLineCap="round"
+            android:pathData="M57,117 H92 L110,83 L140,151 L160,117 H199" />
+        <path android:strokeColor="#CF94FA" android:strokeWidth="10" android:strokeLineCap="round"
+            android:pathData="M128,182 V208 M95,208 H161" />
+    </group>
+</vector>

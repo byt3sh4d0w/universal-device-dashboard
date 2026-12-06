@@ -37,6 +37,8 @@ try {
     }
     $manifest = Join-Path $stage 'AndroidManifest.xml'
     $assets = Join-Path $PSScriptRoot 'app/src/main/assets'
+    $resources = Join-Path $PSScriptRoot 'app/src/main/res'
+    $compiledResources = Join-Path $stage 'resources.zip'
     [xml] $xml = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'app/src/main/AndroidManifest.xml')
     $xml.DocumentElement.SetAttribute('package', 'io.universaldevicedashboard.viewer')
     $xml.Save($manifest)
@@ -55,7 +57,9 @@ try {
     Invoke-BuildTool (Join-Path $jdkPath 'bin/java.exe') $prepareDex $jar $dexViewer
     Invoke-BuildTool (Join-Path $jdkPath 'bin/java.exe') $prepareDex $qrDecoder $dexQrDecoder
     Invoke-BuildTool (Join-Path $buildTools 'd8.bat') '--lib' $androidJar '--min-api' '29' '--output' $dex $dexViewer $dexQrDecoder
-    Invoke-BuildTool (Join-Path $buildTools 'aapt2.exe') 'link' '-I' $androidJar '--manifest' $manifest '-A' $assets '--min-sdk-version' '29' '--target-sdk-version' '34' '--version-code' '8' '--version-name' '0.4.0-preview.2' '--debug-mode' '-o' $raw
+    $aapt2 = Join-Path $buildTools 'aapt2.exe'
+    Invoke-BuildTool $aapt2 'compile' '--dir' $resources '-o' $compiledResources
+    Invoke-BuildTool $aapt2 'link' '-I' $androidJar '--manifest' $manifest '-A' $assets '--min-sdk-version' '29' '--target-sdk-version' '34' '--version-code' '9' '--version-name' '0.4.0-preview.3' '--debug-mode' '-o' $raw $compiledResources
     Invoke-BuildTool (Join-Path $jdkPath 'bin/jar.exe') '--update' '--file' $raw '-C' $dex 'classes.dex'
     Invoke-BuildTool (Join-Path $buildTools 'zipalign.exe') '-f' '4' $raw $aligned
 

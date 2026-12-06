@@ -152,3 +152,7 @@ Each metric can open a fullscreen copy of its current samples. The copy stays st
 Java compilation and JVM checks passed for 31 chart scale and viewport cases, seven pairing parser cases, and 14 discovery parser cases. The SDK build and APK identity checks use the existing signer and package with version code 8. ADB reported no devices and the SDK has no emulator. Fullscreen responsiveness, TalkBack, gestures and upgrade installation still need device verification. Chart snapshots do not query the PC's SQLite history.
 
 Next, add permission-aware local Android telemetry and isolate its buffers from PC sessions, followed by persistent settings and authenticated Black Box history and System Doctor findings.
+
+## UDD Mobile 0.4.0-preview.3 — Launcher icon
+
+The Android launcher uses the desktop logo's lavender monitor and pulse in an adaptive vector icon. The SDK-only build now compiles Android resources before linking the APK. APK inspection verified the launcher resource and both adaptive icon layers. Signature verification confirmed the same signer and package as Preview 2 with version code 9. ADB found no phone or emulator for a launcher check.
