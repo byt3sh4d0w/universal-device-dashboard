@@ -144,3 +144,11 @@ The first mobile redesign increment uses the specified dark palette and preserve
 The SDK build and APK signature verification passed. Package identity is `io.universaldevicedashboard.viewer` and version code increased from 6 to 7. The signer matches Viewer 0.3.0. Standalone JVM suites passed 16 chart-scale checks, seven pairing cases and 14 discovery endpoint cases. Installing over an existing copy, layout at different screen sizes and physical Wi-Fi acceptance remain unverified because ADB found no attached device and no emulator was installed. No runtime performance figures were collected.
 
 The build replaces the APK at `android-viewer/build/sdk/udd-viewer-debug.apk`. The current desktop build is shared with the December 6 Windows preview. Continue with interactive chart expansion and time ranges, local Android telemetry with separate history buffers, persistent settings, and an authorized historical and diagnostic read path.
+
+## UDD Mobile 0.4.0-preview.2 — Fullscreen chart inspection
+
+Each metric can open a fullscreen copy of its current samples. The copy stays still during inspection while live polling continues. The 30-second, 1-minute, 5-minute and 15-minute ranges appear as enough history accumulates. Earlier and Later move by half a window within the buffered time span. Panning keeps selection inside the visible range, and missing samples and reconnect gaps remain visible. The inline charts retain their one-minute limit. Each metric and the per-core replay buffer is capped at 512 samples and roughly 15 minutes. A backwards sample timestamp resets the affected history.
+
+Java compilation and JVM checks passed for 31 chart scale and viewport cases, seven pairing parser cases, and 14 discovery parser cases. The SDK build and APK identity checks use the existing signer and package with version code 8. ADB reported no devices and the SDK has no emulator. Fullscreen responsiveness, TalkBack, gestures and upgrade installation still need device verification. Chart snapshots do not query the PC's SQLite history.
+
+Next, add permission-aware local Android telemetry and isolate its buffers from PC sessions, followed by persistent settings and authenticated Black Box history and System Doctor findings.

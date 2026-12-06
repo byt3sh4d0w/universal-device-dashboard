@@ -27,11 +27,10 @@ import java.util.Locale;
 import java.util.function.IntToLongFunction;
 
 final class PerformanceChart extends View {
-    private static final int MAX_POINTS = 60;
-    private static final int GRID = Color.rgb(72, 64, 92);
-    private static final int MUTED = Color.rgb(184, 174, 205);
-    private static final int TOOLTIP = Color.rgb(40, 38, 58);
-    private static final int TEXT = Color.rgb(240, 237, 246);
+    private static final int GRID = 0xff303442;
+    private static final int MUTED = 0xff94a3b8;
+    private static final int TOOLTIP = 0xff1b2030;
+    private static final int TEXT = 0xfff1f5f9;
     private static final int ACTION_PREVIOUS_SAMPLE = View.generateViewId();
     private static final int ACTION_NEXT_SAMPLE = View.generateViewId();
 
@@ -50,6 +49,9 @@ final class PerformanceChart extends View {
     private final String unit;
     private final int touchSlop;
     private long windowMs = ChartScale.windowMs(0);
+    private long rightEdge;
+    private int firstVisible;
+    private int endVisible;
     private double floor;
     private double ceiling;
     private boolean hasReadings;
@@ -95,16 +97,66 @@ final class PerformanceChart extends View {
             points.clear();
             selection = -1;
         }
-        points.add(new Point(time, value));
-        while (points.size() > MAX_POINTS || time - points.get(0).time > ChartScale.MAX_WINDOW_MS) {
+        if (!points.isEmpty() && time == points.get(points.size() - 1).time) {
+            points.set(points.size() - 1, new Point(time, value));
+        } else {
+            points.add(new Point(time, value));
+        }
+        while (points.size() > ChartScale.MAX_POINTS || time - points.get(0).time > ChartScale.HISTORY_RETENTION_MS) {
             points.remove(0);
             if (selection >= 0) selection--;
         }
-        windowMs = ChartScale.windowMs(time - points.get(0).time);
+        updateViewport(time, ChartScale.windowMs(historySpan()));
+    }
+
+    private long historySpan() {
+        return points.isEmpty() ? 0 : newestTime() - points.get(0).time;
+    }
+
+    private long newestTime() {
+        return points.get(points.size() - 1).time;
+    }
+
+    PerformanceChart inspectionCopy() {
+        PerformanceChart copy = new PerformanceChart(getContext(), title, accent, adaptiveScale, unit);
+        copy.points.addAll(points);
+        if (!points.isEmpty()) copy.updateViewport(rightEdge, windowMs);
+        return copy;
+    }
+
+    long[] inspectionWindows() {
+        return ChartScale.inspectionWindows(historySpan());
+    }
+
+    void inspectWindow(long duration) {
+        selection = -1;
+        if (!points.isEmpty()) updateViewport(newestTime(), duration == 0 ? ChartScale.windowMs(historySpan()) : duration);
+    }
+
+    boolean canPan(boolean later) {
+        return !points.isEmpty() && pannedEdge(later) != rightEdge;
+    }
+
+    void pan(boolean later) {
+        if (canPan(later)) updateViewport(pannedEdge(later), windowMs);
+    }
+
+    private long pannedEdge(boolean later) {
+        return ChartScale.panRightEdge(rightEdge, later ? windowMs / 2 : -windowMs / 2,
+                windowMs, points.get(0).time, newestTime());
+    }
+
+    private void updateViewport(long edge, long duration) {
+        rightEdge = edge;
+        windowMs = duration;
+        firstVisible = ChartScale.sampleBoundary(points.size(), sampleTime, rightEdge - windowMs, false);
+        endVisible = ChartScale.sampleBoundary(points.size(), sampleTime, rightEdge, true);
+        if (selection < firstVisible || selection >= endVisible) selection = -1;
         double peak = -Double.MAX_VALUE;
         double minimum = Double.MAX_VALUE;
         hasReadings = false;
-        for (Point point : points) {
+        for (int index = firstVisible; index < endVisible; index++) {
+            Point point = points.get(index);
             if (point.value == null) continue;
             hasReadings = true;
             peak = Math.max(peak, point.value);
@@ -119,7 +171,7 @@ final class PerformanceChart extends View {
                 ceiling = ChartScale.rateCeiling(peak);
             }
         }
-        setClickable(true);
+        setClickable(firstVisible < endVisible);
         refreshDescription();
         invalidate();
     }
@@ -128,6 +180,8 @@ final class PerformanceChart extends View {
         points.clear();
         hasReadings = false;
         selection = -1;
+        firstVisible = 0;
+        endVisible = 0;
         windowMs = ChartScale.windowMs(0);
         ceiling = adaptiveScale ? ChartScale.percentCeiling(0) : 100;
         floor = 0;
@@ -152,16 +206,15 @@ final class PerformanceChart extends View {
         float bottom = plot.bottom;
         drawGrid(canvas, left, right, top, bottom);
         if (hasReadings || selection >= 0) {
-            long newest = points.get(points.size() - 1).time;
             if (hasReadings) {
                 canvas.save();
                 canvas.clipRect(plot);
-                drawSeries(canvas, newest, left, right, top, bottom);
+                drawSeries(canvas, rightEdge, left, right, top, bottom);
                 canvas.restore();
             }
-            if (selection >= 0) drawSelection(canvas, points.get(selection), newest, left, right, top, bottom);
+            if (selection >= 0) drawSelection(canvas, points.get(selection), rightEdge, left, right, top, bottom);
         } else {
-            String message = points.isEmpty() ? "Waiting for samples" : "No readings available";
+            String message = points.isEmpty() ? "Waiting for samples" : "No readings in this range";
             String visible = TextUtils.ellipsize(message, textPaint, plot.width(), TextUtils.TruncateAt.END).toString();
             float baseline = plot.centerY() - (textPaint.ascent() + textPaint.descent()) / 2;
             canvas.drawText(visible, plot.centerX() - textPaint.measureText(visible) / 2, baseline, textPaint);
@@ -177,7 +230,7 @@ final class PerformanceChart extends View {
 
     private void drawGrid(Canvas canvas, float left, float right, float top, float bottom) {
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.rgb(27, 28, 44));
+        paint.setColor(TOOLTIP);
         canvas.drawRect(left, top, right, bottom, paint);
         paint.setStrokeWidth(dp(1));
         paint.setColor(GRID);
@@ -196,8 +249,10 @@ final class PerformanceChart extends View {
         String minimum = axisLabel(floor);
         canvas.drawText(maximum, left - dp(5) - textPaint.measureText(maximum), top + baselineOffset, textPaint);
         canvas.drawText(minimum, left - dp(5) - textPaint.measureText(minimum), bottom + baselineOffset, textPaint);
-        canvas.drawText("−" + windowMs / 1000 + "s", left, getHeight() - dp(5), textPaint);
-        canvas.drawText("Latest", right - textPaint.measureText("Latest"), getHeight() - dp(5), textPaint);
+        String range = windowMs > 60_000 ? windowMs / 60_000 + "m" : windowMs / 1_000 + "s";
+        canvas.drawText("−" + range, left, getHeight() - dp(5), textPaint);
+        String edgeLabel = !points.isEmpty() && rightEdge < newestTime() ? formatTime(rightEdge) : "Latest";
+        canvas.drawText(edgeLabel, right - textPaint.measureText(edgeLabel), getHeight() - dp(5), textPaint);
     }
 
     private void drawSeries(Canvas canvas, long newest, float left, float right, float top, float bottom) {
@@ -205,7 +260,8 @@ final class PerformanceChart extends View {
         fill.rewind();
         Point previous = null;
         float lastX = 0;
-        for (Point point : points) {
+        for (int index = firstVisible; index < endVisible; index++) {
+            Point point = points.get(index);
             if (previous != null && !joins(previous, point)) {
                 fill.lineTo(lastX, bottom);
                 fill.close();
@@ -237,12 +293,12 @@ final class PerformanceChart extends View {
         canvas.drawPath(line, paint);
         paint.setStyle(Paint.Style.FILL);
         // An isolated valid sample has no line segment or fill area.
-        for (int index = 0; index < points.size(); index++) {
+        for (int index = firstVisible; index < endVisible; index++) {
             Point point = points.get(index);
             if (point.value == null) continue;
-            boolean hasBefore = index > 0 && joins(points.get(index - 1), point);
-            boolean hasAfter = index < points.size() - 1 && joins(point, points.get(index + 1));
-            if ((!hasBefore && !hasAfter) || index == points.size() - 1) {
+            boolean hasBefore = index > firstVisible && joins(points.get(index - 1), point);
+            boolean hasAfter = index < endVisible - 1 && joins(point, points.get(index + 1));
+            if ((!hasBefore && !hasAfter) || index == endVisible - 1) {
                 canvas.drawCircle(x(point.time, newest, left, right), y(point.value, top, bottom), dp(2), paint);
             }
         }
@@ -298,7 +354,7 @@ final class PerformanceChart extends View {
     @Override public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (points.isEmpty() || !plot.contains(event.getX(), event.getY())) return false;
+                if (firstVisible == endVisible || !plot.contains(event.getX(), event.getY())) return false;
                 downX = event.getX();
                 downY = event.getY();
                 setPressed(true);
@@ -344,7 +400,7 @@ final class PerformanceChart extends View {
 
     @Override public boolean performClick() {
         if (isPressed()) selectAt(downX);
-        else updateSelection(points.size() - 1);
+        else updateSelection(endVisible - 1);
         super.performClick();
         return true;
     }
@@ -363,9 +419,9 @@ final class PerformanceChart extends View {
 
     @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
         super.onInitializeAccessibilityNodeInfo(info);
-        int index = selection >= 0 ? selection : points.size() - 1;
-        if (index > 0) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_PREVIOUS_SAMPLE, "Previous sample"));
-        if (index >= 0 && index < points.size() - 1) {
+        int index = selection >= 0 ? selection : endVisible - 1;
+        if (index > firstVisible) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_PREVIOUS_SAMPLE, "Previous sample"));
+        if (index >= firstVisible && index < endVisible - 1) {
             info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_NEXT_SAMPLE, "Next sample"));
         }
     }
@@ -380,20 +436,23 @@ final class PerformanceChart extends View {
     }
 
     private boolean stepSelection(int direction) {
-        int index = selection >= 0 ? selection : points.size() - 1;
+        int index = selection >= 0 ? selection : endVisible - 1;
         int next = selection < 0 && direction > 0 ? index : index + direction;
-        return next >= 0 && next < points.size() && updateSelection(next);
+        return next >= firstVisible && next < endVisible && updateSelection(next);
     }
 
     private void selectAt(float position) {
-        if (points.isEmpty() || plot.isEmpty()) return;
+        if (firstVisible == endVisible || plot.isEmpty()) return;
         float ratio = Math.max(0, Math.min(1, (position - plot.left) / plot.width()));
-        long target = points.get(points.size() - 1).time - Math.round((1.0 - ratio) * windowMs);
+        long target = rightEdge - Math.round((1.0 - ratio) * windowMs);
         long radius = Math.round(dp(16) * windowMs / (double) plot.width());
-        updateSelection(ChartScale.nearestSample(points.size(), sampleTime, target, radius));
+        int index = ChartScale.nearestSample(endVisible - firstVisible,
+                point -> sampleTime.applyAsLong(firstVisible + point), target, radius);
+        updateSelection(index < 0 ? -1 : firstVisible + index);
     }
 
     private boolean updateSelection(int index) {
+        if (index < firstVisible || index >= endVisible) index = -1;
         if (index == selection) return false;
         selection = index;
         refreshDescription();
@@ -402,16 +461,20 @@ final class PerformanceChart extends View {
     }
 
     private void refreshDescription() {
-        if (points.isEmpty()) {
-            setContentDescription(title + " chart. Waiting for samples.");
+        if (firstVisible == endVisible) {
+            setContentDescription(title + (points.isEmpty() ? " chart. Waiting for samples." : " chart. No samples in range."));
             return;
         }
-        Point point = points.get(selection >= 0 ? selection : points.size() - 1);
+        Point point = points.get(selection >= 0 ? selection : endVisible - 1);
         selectedValue = point.value == null ? "Unavailable" : "%".equals(unit)
                 ? String.format(Locale.getDefault(), "%.1f%%", point.value) : numberFormat.format(point.value) + " " + unit;
-        selectedTime = timeFormat.format(new Date(point.time));
+        selectedTime = formatTime(point.time);
         String source = selection >= 0 ? "Selected reading: " : "Latest reading: ";
         setContentDescription(title + " chart. " + source + selectedValue + " at " + selectedTime);
+    }
+
+    private String formatTime(long time) {
+        return timeFormat.format(new Date(time));
     }
 
     private float x(long time, long newest, float left, float right) {

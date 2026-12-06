@@ -1,8 +1,10 @@
-# Android viewer
+# UDD Mobile
 
 The Android viewer graphs CPU, memory, storage and GPU readings from a PC, with uptime and the last sample time. Pair from the desktop app using a session code. The phone and PC must be on the same private network, with a route between them.
 
-The viewer shows CPU, memory, GPU, and storage as full-width cards in one scrolling column. Detailed metrics add selectable logical CPU cores, network send and receive, battery, and GPU temperature where the PC reports readings. Each card graphs up to one minute of real samples. Tap or drag to inspect a measurement. Missing samples leave gaps.
+Overview shows full-width CPU, memory, GPU, storage, network, battery and GPU temperature cards in one scrolling column. Performance contains selectable logical CPU cores. An unavailable reading leaves a gap. Inline charts show up to one minute of live readings.
+
+Tap **Fullscreen chart** to freeze the current in-memory samples for one metric. Drag across the graph to inspect a value and timestamp. The time-range menu offers 30 seconds, 1 minute, 5 minutes and 15 minutes as enough history accumulates. **Earlier** and **Later** move by half a window. Closing the fullscreen view returns to the live chart. History is held in memory for the current PC session.
 
 ## Connect over Wi-Fi
 

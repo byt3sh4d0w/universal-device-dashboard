@@ -1,6 +1,7 @@
 package io.universaldevicedashboard.viewer;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -575,11 +576,65 @@ public final class ViewerActivity extends Activity {
         if (!message.contentEquals(connectionStatus.getText())) connectionStatus.setText(message);
     }
 
+    private void inspectChart(String title, PerformanceChart source) {
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
+        LinearLayout content = column();
+        content.setBackgroundColor(PAGE);
+        content.setPadding(dp(16), dp(8), dp(16), dp(8));
+        LinearLayout header = new LinearLayout(this);
+        content.addView(header, width());
+        TextView heading = label(header, title + " chart", 20, TEXT);
+        heading.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        heading.setAccessibilityHeading(true);
+        Button done = button(header, "Done", dialog::dismiss);
+        done.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        label(content, "Frozen samples · Drag across the graph to inspect readings", 13, MUTED);
+        PerformanceChart chart = source.inspectionCopy();
+        content.addView(chart, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout actions = new LinearLayout(this);
+        content.addView(actions, width());
+        Spinner ranges = new Spinner(this, Spinner.MODE_DROPDOWN);
+        ranges.setContentDescription("Chart time range");
+        ranges.setMinimumHeight(dp(48));
+        actions.addView(ranges, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        long[] windows = chart.inspectionWindows();
+        String[] choices = new String[windows.length + 1];
+        choices[0] = "Auto";
+        for (int index = 0; index < windows.length; index++) {
+            long duration = windows[index];
+            choices[index + 1] = duration < 60_000 ? duration / 1_000 + " sec" : duration / 60_000 + " min";
+        }
+        ArrayAdapter<String> options = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, choices);
+        options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ranges.setAdapter(options);
+        final Button earlier = button(actions, "Earlier", () -> chart.pan(false));
+        final Button later = button(actions, "Later", () -> chart.pan(true));
+        Runnable updateControls = () -> {
+            earlier.setEnabled(chart.canPan(false));
+            later.setEnabled(chart.canPan(true));
+        };
+        earlier.setOnClickListener(view -> { chart.pan(false); updateControls.run(); });
+        later.setOnClickListener(view -> { chart.pan(true); updateControls.run(); });
+        ranges.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                chart.inspectWindow(position == 0 ? 0 : windows[position - 1]);
+                updateControls.run();
+            }
+
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        updateControls.run();
+        dialog.setContentView(content);
+        dialog.show();
+    }
+
     private static final class MetricCard {
         private final LinearLayout content;
         private final TextView value;
         private final TextView detail;
         private final PerformanceChart chart;
+        private final Button expand;
 
         MetricCard(ViewerActivity owner, LinearLayout parent, String title, int accent, boolean adaptiveScale) {
             this(owner, parent, title, accent, adaptiveScale, null);
@@ -611,18 +666,23 @@ public final class ViewerActivity extends Activity {
             LinearLayout.LayoutParams chartLayout = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, owner.dp(156));
             card.addView(chart, chartLayout);
+            expand = owner.button(card, "Fullscreen chart", () -> owner.inspectChart(title, chart));
+            expand.setContentDescription("Open " + title + " chart fullscreen");
+            expand.setEnabled(false);
         }
 
         void append(long time, Double percent, String label, String context) {
             value.setText(label);
             detail.setText(context);
             chart.append(time, percent);
+            expand.setEnabled(true);
         }
 
         void clear() {
             value.setText("—");
             detail.setText("");
             chart.clear();
+            expand.setEnabled(false);
         }
     }
 
@@ -652,6 +712,7 @@ public final class ViewerActivity extends Activity {
         @Override public void onNothingSelected(AdapterView<?> view) {}
 
         void append(RemoteSnapshot sample) {
+            if (!history.isEmpty() && sample.sampledAt < history.getLast().sampledAt) clear();
             if (sample.cores != null && sample.cores.length != count) {
                 clear();
                 count = sample.cores.length;
@@ -662,8 +723,10 @@ public final class ViewerActivity extends Activity {
                 selector.setAdapter(options);
                 selector.setVisibility(View.VISIBLE);
             }
+            if (!history.isEmpty() && sample.sampledAt == history.getLast().sampledAt) history.removeLast();
             history.addLast(sample);
-            while (history.size() > 60 || sample.sampledAt - history.getFirst().sampledAt > ChartScale.MAX_WINDOW_MS) {
+            while (history.size() > ChartScale.MAX_POINTS ||
+                    sample.sampledAt - history.getFirst().sampledAt > ChartScale.HISTORY_RETENTION_MS) {
                 history.removeFirst();
             }
             plot(sample);
