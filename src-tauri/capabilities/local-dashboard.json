@@ -1,8 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "local-dashboard",
-  "description": "Only the local main window may read cached telemetry and change the bounded collection interval.",
+  "description": "Local dashboard access to telemetry, on-demand inventory and user-confirmed process termination.",
   "local": true,
   "windows": ["main"],
-  "permissions": ["allow-get-snapshot", "allow-list-devices", "allow-set-refresh-interval"]
+  "permissions": ["allow-get-snapshot", "allow-list-devices", "allow-list-inventory", "allow-request-process-end", "allow-set-refresh-interval", "allow-remote-sharing", "allow-start-remote-sharing", "allow-stop-remote-sharing", "allow-revoke-remote-viewer", "allow-create-remote-invitation",
+    "allow-black-box-status", "allow-black-box-configure", "allow-black-box-sessions", "allow-black-box-read", "allow-black-box-bookmark", "allow-black-box-diagnose",
+    "allow-capture-system-change", "allow-list-system-changes", "allow-compare-system-changes"]
 }

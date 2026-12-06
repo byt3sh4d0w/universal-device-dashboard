@@ -49,12 +49,35 @@ fn snapshot_serializes_the_version_one_wire_shape() {
         }
     }
     let capabilities = snapshot["capabilities"].as_array().unwrap();
-    for id in ["services", "applications", "process_actions", "remote"] {
-        assert!(
-            capabilities
-                .iter()
-                .any(|capability| capability["id"] == id && capability["status"] == "unsupported")
-        );
+    let status = |id| {
+        capabilities
+            .iter()
+            .find(|capability| capability["id"] == id)
+            .unwrap()["status"]
+            .as_str()
+            .unwrap()
+    };
+    let remote = if cfg!(all(
+        feature = "desktop",
+        any(target_os = "windows", target_os = "linux")
+    )) {
+        "supported"
+    } else {
+        "unsupported"
+    };
+    assert_eq!(status("remote"), remote);
+    #[cfg(target_os = "windows")]
+    for id in ["services", "applications", "process_actions"] {
+        assert_eq!(status(id), "supported");
+    }
+    #[cfg(target_os = "linux")]
+    {
+        assert_eq!(status("applications"), "supported");
+        assert_eq!(status("process_actions"), "unsupported");
+        assert!(matches!(
+            status("services"),
+            "supported" | "unavailable" | "unsupported"
+        ));
     }
     let gpu = capabilities
         .iter()

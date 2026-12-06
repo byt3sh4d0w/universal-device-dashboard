@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-revoke-remote-viewer"
+description = "Enables the revoke_remote_viewer command without any pre-configured scope."
+commands.allow = ["revoke_remote_viewer"]
+
+[[permission]]
+identifier = "deny-revoke-remote-viewer"
+description = "Denies the revoke_remote_viewer command without any pre-configured scope."
+commands.deny = ["revoke_remote_viewer"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-black-box-sessions"
+description = "Enables the black_box_sessions command without any pre-configured scope."
+commands.allow = ["black_box_sessions"]
+
+[[permission]]
+identifier = "deny-black-box-sessions"
+description = "Denies the black_box_sessions command without any pre-configured scope."
+commands.deny = ["black_box_sessions"]

@@ -82,13 +82,14 @@ const ProcessRow = memo(function ProcessRow({
 
 type OpenPopup = PopupAnchor & ({ kind: 'columns' } | { kind: 'process'; id: string });
 
-export function ProcessTable({ metric, selected, select, cpuUsage, memoryUsed, memoryCapacity }: {
+export function ProcessTable({ metric, selected, select, cpuUsage, memoryUsed, memoryCapacity, endProcess }: {
   metric?: Metric<Process[]>;
   selected: string | null;
   select: (id: string | null) => void;
   cpuUsage?: number;
   memoryUsed?: number;
   memoryCapacity?: number;
+  endProcess?: (pid: number, startTime: number) => Promise<boolean>;
 }) {
   const processes = metricValue(metric) ?? emptyProcesses;
   const [search, setSearch] = useState('');
@@ -97,6 +98,7 @@ export function ProcessTable({ metric, selected, select, cpuUsage, memoryUsed, m
   const [memoryPercent, setMemoryPercent] = useState(false);
   const [popup, setPopup] = useState<OpenPopup | null>(null);
   const [notice, setNotice] = useState('');
+  const [ending, setEnding] = useState(false);
   const columnsButton = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const deferredSearch = useDeferredValue(search);
@@ -140,6 +142,21 @@ export function ProcessTable({ metric, selected, select, cpuUsage, memoryUsed, m
       setNotice(`${label} copied.`);
     } catch {
       setNotice(`Could not copy ${label.toLowerCase()}.`);
+    }
+  }
+
+  async function requestEnd(target: Process) {
+    if (!endProcess || ending) return;
+    closePopup(true);
+    setEnding(true);
+    setNotice('');
+    try {
+      const ended = await endProcess(target.pid, target.startTime);
+      setNotice(ended ? `End requested for PID ${target.pid}.` : 'Process action cancelled.');
+    } catch (error) {
+      setNotice(typeof error === 'string' ? error : 'Could not request a process end.');
+    } finally {
+      setEnding(false);
     }
   }
 
@@ -240,6 +257,8 @@ export function ProcessTable({ metric, selected, select, cpuUsage, memoryUsed, m
           }}>Filter by process name</button>
           <button type="button" onClick={() => void copy(String(target.pid), 'PID')}>Copy PID</button>
           <button type="button" onClick={() => void copy(target.name, 'Process name')}>Copy process name</button>
+          {endProcess && <button type="button" disabled={ending || target.startTime <= 0}
+            onClick={() => void requestEnd(target)}>End process…</button>}
         </> : <p className="note" role="status">Process is no longer available.</p>}
       </ProcessPopup>}
     </Panel>

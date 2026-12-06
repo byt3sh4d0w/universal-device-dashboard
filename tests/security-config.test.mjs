@@ -5,13 +5,16 @@ import test from 'node:test';
 const config = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url)));
 const capability = JSON.parse(readFileSync(new URL('../src-tauri/capabilities/local-dashboard.json', import.meta.url)));
 
-test('only the main local window receives the three application commands', () => {
+test('only the main local window receives dashboard commands', () => {
   assert.deepEqual(config.app.security.capabilities, ['local-dashboard']);
   assert.deepEqual(capability.windows, ['main']);
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
   assert.deepEqual(capability.permissions.toSorted(), [
-    'allow-get-snapshot', 'allow-list-devices', 'allow-set-refresh-interval',
+    'allow-black-box-bookmark', 'allow-black-box-configure', 'allow-black-box-diagnose', 'allow-black-box-read', 'allow-black-box-sessions', 'allow-black-box-status',
+    'allow-capture-system-change', 'allow-compare-system-changes', 'allow-create-remote-invitation', 'allow-get-snapshot',
+    'allow-list-devices', 'allow-list-inventory', 'allow-list-system-changes', 'allow-remote-sharing', 'allow-request-process-end',
+    'allow-revoke-remote-viewer', 'allow-set-refresh-interval', 'allow-start-remote-sharing', 'allow-stop-remote-sharing',
   ]);
 });
 

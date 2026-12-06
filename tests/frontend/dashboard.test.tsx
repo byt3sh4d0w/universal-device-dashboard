@@ -17,6 +17,7 @@ vi.mock('../../src/lib/desktop', () => ({
     available: vi.fn(),
     snapshot: vi.fn(),
     devices: vi.fn(),
+    remoteSharing: vi.fn().mockResolvedValue({ suggestedAddress: null, session: null }),
     refresh: vi.fn(),
   },
 }));
@@ -119,8 +120,10 @@ describe('dashboard states', () => {
     expect(screen.getByText('Desktop app required')).toBeDefined();
     expect(desktop.snapshot).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Services' }));
-    expect(screen.getByRole('heading', { name: 'Service inventory' })).toBeDefined();
-    expect(screen.getByText('Unsupported')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'System services' })).toBeDefined();
+    expect(screen.getByText('Open the desktop app to read this device’s inventory.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Applications' }));
+    expect(screen.getByRole('heading', { name: 'Installed applications' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
     expect(screen.getByRole('heading', { name: 'Local device registry' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));

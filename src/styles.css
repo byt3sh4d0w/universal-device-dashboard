@@ -255,7 +255,6 @@ button, select { cursor: pointer; }
 .metric-state strong { font-weight: 620; }
 .metric-state p { margin: 4px 0 0; font-size: .76rem; color: var(--muted); overflow-wrap: anywhere; }
 .note { color: var(--muted); font-size: .78rem; margin: 9px 0 0; }
-.unsupported-panel { max-width: 670px; }
 
 .search-control {
   display: flex;
@@ -274,6 +273,13 @@ button, select { cursor: pointer; }
 .search-control input { min-width: 0; width: 100%; height: 34px; color: var(--text); font-size: .8rem; }
 .search-control input::placeholder { color: var(--muted); }
 .search-control input:focus-visible { outline: none; }
+.remote-sharing { display: grid; justify-items: start; gap: 8px; }
+.remote-sharing-address { display: grid; gap: 5px; color: var(--muted); font-size: .8rem; }
+.remote-sharing .search-control { width: 100%; max-width: 100%; min-width: 0; }
+.remote-sharing-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.remote-pairing-qr { display: block; width: 240px; max-width: 100%; height: auto; }
+.remote-trusted-devices { display: grid; gap: 6px; width: 100%; }
+.remote-trusted-device { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .table-scroll { overflow: auto; scrollbar-width: thin; }
 .data-table { width: 100%; text-align: left; color: var(--secondary); font-size: .79rem; border-collapse: collapse; }
 .data-table :where(th, td) { padding: 7px 8px; border-bottom: 1px solid var(--line); }
@@ -333,6 +339,14 @@ button, select { cursor: pointer; }
 }
 .resource-plot { min-width: 0; }
 .history-chart { width: 100%; height: 93px; background: var(--input); border-radius: 4px; overflow: hidden; }
+.black-box-chart .history-chart { height: clamp(230px, 40vh, 460px); }
+.black-box-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block: 8px; }
+.black-box-controls label { display: grid; gap: 4px; }
+.black-box-controls :is(input, select, button) {
+  border: 1px solid var(--border); border-radius: 6px; background: var(--input); color: var(--text);
+  font: inherit; min-height: 34px; padding: 4px 8px;
+}
+.black-box-controls button:disabled { opacity: .55; }
 .chart-caption { display: flex; justify-content: space-between; gap: 5px; padding-top: 4px; color: var(--muted); font-size: .65rem; }
 .resource-copy h2 { display: flex; align-items: center; gap: 6px; }
 .resource-copy h2 svg { color: var(--accent); flex: none; }

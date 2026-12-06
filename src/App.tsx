@@ -3,7 +3,7 @@ import {
   Info, List, Menu, Monitor, Network, RefreshCw, ServerCog, Settings2,
   Shapes,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { desktop } from './lib/desktop';
 import { formatTime } from './lib/format';
@@ -15,11 +15,14 @@ import { ProcessDetail, ProcessTable } from './components/ProcessTable';
 import type { Resource, ResourceData } from './components/ResourceCards';
 import { CpuDetailPage, GpuDetailPage, MemoryDetailPage } from './components/ComputeDetails';
 import { NetworkAdapterDetails, StorageActivityDetails } from './components/IoDetails';
+import { InventoryPage } from './components/InventoryPage';
+import { BlackBoxPage } from './components/BlackBoxPage';
+import { ChangeDetectivePage } from './components/ChangeDetectivePage';
 import { Settings } from './components/Settings';
 import { MissingMetricStatus, StatusBadge } from './components/Status';
 import {
   AlertsPage, DevicesPage, HardwarePage, NetworkPage, PerformancePage,
-  StoragePage, SystemPage, Unsupported,
+  StoragePage, SystemPage,
 } from './components/TelemetryPages';
 import { useTelemetry } from './useTelemetry';
 
@@ -32,13 +35,15 @@ const pages = {
   Network: { icon: Network, description: 'Traffic and byte counters across local interfaces.' },
   Hardware: { icon: Cpu, description: 'Processor, architecture, and operating system details.' },
   Services: { icon: ServerCog, description: 'Operating system service inventory.' },
-  Applications: { icon: Shapes, description: 'Installed and running application inventory.' },
+  Applications: { icon: Shapes, description: 'Applications reported by the local operating system.' },
   Alerts: { icon: Bell, description: 'Local CPU and memory threshold crossings.' },
+  'Black Box': { icon: Activity, description: 'Review recorded telemetry, gaps, and incident bookmarks.' },
+  'Change Detective': { icon: List, description: 'Compare captures of the local system.' },
   Settings: { icon: Settings2, description: 'Adjust telemetry, alert thresholds, and appearance.' },
 };
 type Page = keyof typeof pages;
 const primaryPages: Page[] = ['Performance', 'System', 'Devices', 'Processes', 'Storage', 'Network', 'Hardware', 'Services', 'Applications'];
-const secondaryPages: Page[] = ['Alerts', 'Settings'];
+const secondaryPages: Page[] = ['Black Box', 'Change Detective', 'Alerts', 'Settings'];
 const performanceDetails = {
   cpu: { title: 'CPU details', View: CpuDetailPage },
   memory: { title: 'Memory details', View: MemoryDetailPage },
@@ -58,6 +63,7 @@ export function App() {
   const [preferences, setPreferences] = useState(defaultPreferences);
   const [deviceId, setDeviceId] = useState('');
   const [selectedProcess, setSelectedProcess] = useState<string | null>(null);
+  const [incident, setIncident] = useState<number | null>(null);
   const [initialTime] = useState(Date.now);
   const main = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -90,13 +96,21 @@ export function App() {
     notice = { title: 'Device discovery error', message: 'Retry to reload the local device registry.', tone: 'negative' };
   }
 
-  function resetContent() {
+  const resetContent = useCallback(() => {
     main.current?.scrollTo?.(0, 0);
     window.requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
-  }
+  }, []);
+
+  const compareIncident = useCallback((timestamp: number) => {
+    setIncident(timestamp);
+    setPage('Change Detective');
+    setSelectedMetric(null);
+    resetContent();
+  }, [resetContent]);
 
   function navigate(next: Page) {
     if (page === next && !selectedMetric) return;
+    if (next === 'Change Detective') setIncident(null);
     setPage(next);
     setSelectedMetric(null);
     resetContent();
@@ -147,13 +161,15 @@ export function App() {
         <div className={`process-page ${detail ? 'process-layout' : ''}`}>
           <ProcessTable metric={snapshot?.processes} selected={selectedProcess} select={setSelectedProcess}
             cpuUsage={metricValue(snapshot?.cpu)?.usagePercent} memoryUsed={memory?.usedBytes}
-            memoryCapacity={memory?.totalBytes} />
+            memoryCapacity={memory?.totalBytes} endProcess={available && !stale && !connectionError
+              && snapshot?.capabilities.some(({ id, status }) => id === 'process_actions' && status === 'supported')
+              ? desktop.requestProcessEnd : undefined} />
           {detail}
         </div>
       );
       break;
     }
-    case 'Devices': content = <DevicesPage devices={devices} snapshot={snapshot} deviceError={deviceError} />; break;
+    case 'Devices': content = <DevicesPage devices={devices} snapshot={snapshot} deviceError={deviceError} available={available} />; break;
     case 'System': content = <SystemPage snapshot={snapshot} device={device} openHardware={() => navigate('Hardware')} />; break;
     case 'Performance': content = activeMetric ? (
       <div className="stack">
@@ -164,9 +180,11 @@ export function App() {
     case 'Storage': content = <div className="stack"><StorageActivityDetails data={resourceData} /><StoragePage data={resourceData} /></div>; break;
     case 'Network': content = <div className="stack"><NetworkAdapterDetails data={resourceData} /><NetworkPage data={resourceData} /></div>; break;
     case 'Hardware': content = <HardwarePage snapshot={snapshot} />; break;
-    case 'Services': content = <Unsupported title="Service inventory" message="Service discovery and management are unsupported in this release." />; break;
-    case 'Applications': content = <Unsupported title="Application inventory" message="Application-level inventory and usage are unsupported. Inspect individual processes for measured CPU and memory." />; break;
+    case 'Services': content = <InventoryPage key="services" kind="services" available={available} />; break;
+    case 'Applications': content = <InventoryPage key="applications" kind="applications" available={available} />; break;
     case 'Alerts': content = <AlertsPage alerts={data.alerts} preferences={preferences} />; break;
+    case 'Black Box': content = <BlackBoxPage available={available} theme={preferences.theme} onCompare={compareIncident} />; break;
+    case 'Change Detective': content = <ChangeDetectivePage available={available} incident={incident} />; break;
     case 'Settings': content = <Settings preferences={preferences} save={save} desktopAvailable={available} />; break;
   }
 

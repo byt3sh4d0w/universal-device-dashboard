@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remote-sharing"
+description = "Enables the remote_sharing command without any pre-configured scope."
+commands.allow = ["remote_sharing"]
+
+[[permission]]
+identifier = "deny-remote-sharing"
+description = "Denies the remote_sharing command without any pre-configured scope."
+commands.deny = ["remote_sharing"]

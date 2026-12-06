@@ -22,16 +22,17 @@ export type ChartSeries = { label: string } & (
 const pointValue = (point: HistoryPoint, series: ChartSeries) => series.read ? series.read(point) : point[series.key];
 
 export default memo(function HistoryChart({
-  history, series, end, minutes, theme, kind, label, maximum, showScale = false,
+  history, series, end, minutes, theme, kind, label, maximum, showScale = false, historical = false,
 }: {
   history: HistoryPoint[];
   series: ChartSeries[];
   end: number;
   minutes: number;
   theme: Preferences['theme'];
-  kind: 'percent' | 'rate' | 'bytes';
+  kind: 'percent' | 'rate' | 'bytes' | 'temperature';
   maximum?: number | null;
   showScale?: boolean;
+  historical?: boolean;
   label: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -40,11 +41,29 @@ export default memo(function HistoryChart({
   useEffect(() => {
     const host = root.current;
     if (!host) return;
-    const instance = init(host, undefined, { renderer: 'canvas', useDirtyRect: true });
+    // ECharts 6.1.0 can leave cleared rectangles behind during axis hover with partial repaint (#21634).
+    const instance = init(host, undefined, { renderer: 'canvas', useDirtyRect: false });
     chart.current = instance;
-    const observer = new ResizeObserver(() => instance.resize());
+    let hovering = false;
+    const trackHover = () => { hovering = true; };
+    const clearHover = () => {
+      if (!hovering) return;
+      hovering = false;
+      instance.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+    };
+    // Scrolling can move the canvas under a stationary pointer without a canvas move event.
+    host.addEventListener('pointermove', trackHover, { passive: true });
+    host.addEventListener('pointerleave', clearHover);
+    window.addEventListener('scroll', clearHover, { capture: true, passive: true });
+    const observer = new ResizeObserver(() => {
+      clearHover();
+      instance.resize();
+    });
     observer.observe(host);
     return () => {
+      host.removeEventListener('pointermove', trackHover);
+      host.removeEventListener('pointerleave', clearHover);
+      window.removeEventListener('scroll', clearHover, true);
       observer.disconnect();
       instance.dispose();
       chart.current = undefined;
@@ -54,16 +73,18 @@ export default memo(function HistoryChart({
   useEffect(() => {
     const gridColor = theme === 'dark' ? '#48405c' : '#d9cbe7';
     const colors = theme === 'dark' ? ['#cf94fa', '#7b9eea'] : ['#8c43c0', '#385bb3'];
-    const format = kind === 'percent' ? formatPercent : kind === 'bytes' ? formatBytes : formatRate;
+    const format = kind === 'percent' ? formatPercent : kind === 'bytes' ? formatBytes : kind === 'temperature'
+      ? (value: number | null) => value === null ? 'Unavailable' : `${value.toFixed(1)} °C` : formatRate;
     const showSeries = history.some((point) => series.some((item) => pointValue(point, item) !== null));
     const options: ChartOptions = {
       animation: false,
       grid: showScale
-        ? { top: 9, left: kind === 'percent' ? 38 : 68, right: 6, bottom: 10, show: true, borderColor: gridColor }
+        ? { top: 9, left: kind === 'percent' ? 38 : 68, right: historical ? 18 : 6, bottom: historical ? 29 : 10, show: true, borderColor: gridColor }
         : { top: 1, left: 1, right: 1, bottom: 2, show: true, borderColor: gridColor },
       tooltip: {
         show: showSeries,
         trigger: 'axis',
+        hideDelay: 0,
         confine: true,
         renderMode: 'richText',
         backgroundColor: theme === 'dark' ? '#28263a' : '#ffffff',
@@ -78,12 +99,12 @@ export default memo(function HistoryChart({
         splitNumber: 6,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { show: false },
+        axisLabel: { show: historical, hideOverlap: true, color: theme === 'dark' ? '#a8a1bc' : '#61566e' },
         splitLine: { show: true, lineStyle: { color: gridColor } },
       },
       yAxis: {
         type: 'value',
-        min: 0,
+        min: kind === 'temperature' ? 'dataMin' : 0,
         max: kind === 'percent' ? 100 : maximum && maximum > 0 ? maximum : undefined,
         splitNumber: 4,
         interval: showScale && kind === 'percent' ? 25 : undefined,
@@ -107,7 +128,7 @@ export default memo(function HistoryChart({
       }),
     };
     chart.current?.setOption(options, { replaceMerge: ['series'] });
-  }, [history, series, end, minutes, theme, kind, maximum, showScale]);
+  }, [history, series, end, minutes, theme, kind, maximum, showScale, historical]);
 
   return <div ref={root} className="history-chart" role="img" aria-label={label} />;
 });

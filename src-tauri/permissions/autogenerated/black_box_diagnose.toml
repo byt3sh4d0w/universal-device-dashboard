@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-black-box-diagnose"
+description = "Enables the black_box_diagnose command without any pre-configured scope."
+commands.allow = ["black_box_diagnose"]
+
+[[permission]]
+identifier = "deny-black-box-diagnose"
+description = "Denies the black_box_diagnose command without any pre-configured scope."
+commands.deny = ["black_box_diagnose"]

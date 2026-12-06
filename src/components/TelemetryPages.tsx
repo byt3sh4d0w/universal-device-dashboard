@@ -1,4 +1,4 @@
-import { Bell, Cpu, HardDrive, Monitor, Plug, ShieldCheck } from 'lucide-react';
+import { Bell, Cpu, HardDrive, Monitor, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatBytes, formatPercent, formatRate, formatTime, formatUptime } from '../lib/format';
 import type { Preferences } from '../lib/settings';
@@ -6,6 +6,7 @@ import { metricValue, percentOf } from '../lib/telemetry';
 import type { AlertEvent } from '../lib/telemetry';
 import type { Capability, Device, Snapshot } from '../types/telemetry';
 import { Panel } from './Panel';
+import { RemoteDevices } from './RemoteDevices';
 import { ResourceCard } from './ResourceCards';
 import type { Resource, ResourceData } from './ResourceCards';
 import { MetricState, StatusBadge } from './Status';
@@ -173,15 +174,6 @@ export function NetworkPage({ data }: { data: ResourceData }) {
   );
 }
 
-export function Unsupported({ title, message }: { title: string; message: string }) {
-  return (
-    <Panel title={title} className="unsupported-panel">
-      <StatusBadge>Unsupported</StatusBadge>
-      <p className="note">{message}</p>
-    </Panel>
-  );
-}
-
 export function HardwarePage({ snapshot }: { snapshot: Snapshot | null }) {
   const hardware = metricValue(snapshot?.hardware);
   const cpu = metricValue(snapshot?.cpu);
@@ -224,7 +216,7 @@ function GraphicsDetails({ snapshot }: { snapshot: Snapshot | null }) {
 const capabilityNames: Record<string, string> = {
   cpu: 'CPU', memory: 'Memory', disks: 'Storage', storage: 'Storage', network: 'Network', processes: 'Processes',
   uptime: 'Uptime', hardware: 'Hardware', gpu: 'GPU', services: 'Services', applications: 'Applications',
-  process_actions: 'Process actions', remote_devices: 'Remote devices',
+  process_actions: 'Process actions', remote: 'Remote devices', remote_devices: 'Remote devices',
 };
 
 function Capabilities({ values }: { values: Capability[] | undefined }) {
@@ -244,10 +236,11 @@ function Capabilities({ values }: { values: Capability[] | undefined }) {
   );
 }
 
-export function DevicesPage({ devices, snapshot, deviceError }: {
+export function DevicesPage({ devices, snapshot, deviceError, available }: {
   devices: Device[] | null;
   snapshot: Snapshot | null;
   deviceError: boolean;
+  available: boolean;
 }) {
   return (
     <div className="detail-grid">
@@ -267,10 +260,7 @@ export function DevicesPage({ devices, snapshot, deviceError }: {
             <div className="metric-state"><strong>{deviceError ? 'Device discovery failed' : devices ? 'No devices discovered' : 'Device registry unavailable'}</strong></div>
           )}
         </Panel>
-        <Panel title="Remote devices" action={<Plug size={18} className="panel-icon" aria-hidden="true" />}>
-          <StatusBadge>Unsupported</StatusBadge>
-          <p className="note">Remote pairing and monitoring are unsupported in this release.</p>
-        </Panel>
+        <RemoteDevices available={available} />
       </div>
       <Capabilities values={snapshot?.capabilities} />
     </div>

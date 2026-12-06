@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Local system telemetry for Windows and Linux"
 edition = "2024"
 rust-version = "1.95"
+default-run = "universal-device-dashboard"
 
 [lib]
 name = "universal_device_dashboard"
@@ -14,17 +15,37 @@ name = "universal-device-dashboard"
 path = "src/main.rs"
 required-features = ["desktop"]
 
+[[bin]]
+name = "udd-remote-agent"
+path = "src/bin/udd-remote-agent.rs"
+required-features = ["remote-agent"]
+
 [features]
 default = []
-desktop = ["dep:tauri", "dep:tauri-build"]
+desktop = ["dep:embed-resource", "dep:tauri", "dep:tauri-build", "remote-pairing"]
+remote-agent = ["dep:rustls", "dep:sha2"]
+remote-pairing = ["remote-agent", "dep:base64", "dep:dbus-secret-service", "dep:getrandom", "dep:mdns-sd", "dep:rcgen", "dep:subtle"]
 
 [dependencies]
+base64 = { version = "0.23", optional = true }
+getrandom = { version = "0.4", optional = true }
+mdns-sd = { version = "=0.21.1", default-features = false, optional = true }
+rcgen = { version = "0.14.10", optional = true }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+rustls = { version = "0.23.44", default-features = false, features = ["std", "ring"], optional = true }
 serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+sha2 = { version = "0.10", optional = true }
+subtle = { version = "2.6", optional = true }
 tauri = { version = "2", optional = true , features = [] }
 tracing = "0.1"
 
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
 sysinfo = { version = "=0.40.3", default-features = false, features = ["disk", "network", "system"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus-secret-service = { version = "=4.1.0", default-features = false, features = ["crypto-rust"], optional = true }
+libc = "0.2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62.2", features = [
@@ -32,13 +53,16 @@ windows = { version = "0.62.2", features = [
     "Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
     "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis",
     "Win32_NetworkManagement_WiFi", "Win32_Networking_WinSock",
-    "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl",
+    "Win32_Security", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl",
     "Win32_System_Performance", "Win32_System_Power", "Win32_System_ProcessStatus",
     "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time",
+    "Win32_System_Registry", "Win32_System_Services",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [build-dependencies]
-tauri-build = { version = "2", optional = true , features = [] }
+embed-resource = { version = "3.0.12", optional = true }
+tauri-build = { version = "2", optional = true, features = [] }
 
 [dev-dependencies]
-serde_json = "1"
+rcgen = "0.14.10"

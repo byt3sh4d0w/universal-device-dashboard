@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-black-box-configure"
+description = "Enables the black_box_configure command without any pre-configured scope."
+commands.allow = ["black_box_configure"]
+
+[[permission]]
+identifier = "deny-black-box-configure"
+description = "Denies the black_box_configure command without any pre-configured scope."
+commands.deny = ["black_box_configure"]

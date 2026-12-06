@@ -123,7 +123,7 @@ impl Collector {
             Capability::from_metric("hardware", &hardware),
             Capability::from_metric("gpu", &gpu),
         ];
-        capabilities.extend(unsupported_capabilities());
+        capabilities.extend(management_capabilities());
         Snapshot {
             schema_version: 1,
             sampled_at_ms,
@@ -159,7 +159,7 @@ impl Collector {
         ]
         .into_iter()
         .map(|id| Capability::from_metric(id, &unsupported::<()>()))
-        .chain(unsupported_capabilities())
+        .chain(management_capabilities())
         .collect();
         Snapshot {
             schema_version: 1,
@@ -183,22 +183,24 @@ impl Collector {
     }
 }
 
-fn unsupported_capabilities() -> [Capability; 4] {
+fn management_capabilities() -> [Capability; 4] {
     [
-        Capability::unsupported(
-            "services",
-            "Service inventory requires a platform collector",
-        ),
-        Capability::unsupported(
-            "applications",
-            "Application inventory requires a platform collector",
-        ),
-        Capability::unsupported(
-            "process_actions",
-            "Process actions are outside this version's scope",
-        ),
-        Capability::unsupported("remote", "Remote devices require a separate integration"),
+        crate::inventory::services_capability(),
+        crate::inventory::applications_capability(),
+        crate::process_control::capability(),
+        remote_capability(),
     ]
+}
+
+fn remote_capability() -> Capability {
+    #[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "linux")))]
+    return Capability {
+        id: "remote",
+        status: crate::core::CapabilityStatus::Supported,
+        reason: Some("Read-only Android sharing on your local network"),
+    };
+    #[cfg(not(all(feature = "desktop", any(target_os = "windows", target_os = "linux"))))]
+    Capability::unsupported("remote", "Requires the desktop pairing interface")
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]

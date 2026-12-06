@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-inventory"
+description = "Enables the list_inventory command without any pre-configured scope."
+commands.allow = ["list_inventory"]
+
+[[permission]]
+identifier = "deny-list-inventory"
+description = "Denies the list_inventory command without any pre-configured scope."
+commands.deny = ["list_inventory"]

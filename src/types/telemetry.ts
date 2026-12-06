@@ -12,6 +12,13 @@ export interface Metric<T> {
   reason: string | null;
 }
 
+export interface InventoryEntry {
+  id: string;
+  name: string;
+  detail: string | null;
+  state: string | null;
+}
+
 export interface Device {
   id: string;
   name: string;

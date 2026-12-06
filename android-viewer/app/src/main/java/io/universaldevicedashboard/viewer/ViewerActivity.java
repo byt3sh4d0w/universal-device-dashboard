@@ -1,0 +1,721 @@
+package io.universaldevicedashboard.viewer;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+
+import java.io.IOException;
+import java.net.Socket;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.security.GeneralSecurityException;
+import java.text.DateFormat;
+import java.util.Date;
+import java.util.ArrayDeque;
+import java.util.Locale;
+import java.util.List;
+import java.util.Collections;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+
+import javax.net.ssl.SSLHandshakeException;
+
+public final class ViewerActivity extends Activity {
+    private static final int TEXT = Color.rgb(240, 235, 250);
+    private static final int MUTED = Color.rgb(183, 174, 205);
+    private static final int PAGE = Color.rgb(24, 25, 39);
+    private static final int SURFACE = Color.rgb(35, 36, 53);
+    private static final int BORDER = Color.rgb(57, 56, 78);
+    private static final int ACCENT = Color.rgb(206, 174, 255);
+    private static final int LIVE = Color.rgb(145, 226, 192);
+    private static final int WARNING = Color.rgb(247, 197, 137);
+    private static final int POLL_MS = 2_000;
+    private static final int RETRY_MS = 5_000;
+    private static final int STALE_MS = 7_000;
+    private static final int QR_CAMERA = 1;
+    private static final int QR_IMAGE = 2;
+
+    private final Handler ticker = new Handler(Looper.getMainLooper());
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
+    private final Runnable poll = this::poll;
+
+    private LinearLayout pairingPanel;
+    private LinearLayout monitoring;
+    private EditText code;
+    private TextView connectionStatus;
+    private TextView sampleTime;
+    private TextView uptime;
+    private TextView nearby;
+    private Button pauseButton;
+    private Button reconnectButton;
+    private Button forgetButton;
+    private CheckBox rememberPc;
+    private TrustedPcStore trustedPcStore;
+    private PcDiscovery discovery;
+    private List<PcDiscovery.Pc> nearbyPcs = Collections.emptyList();
+    private MetricCard cpuCard;
+    private MetricCard memoryCard;
+    private MetricCard gpuCard;
+    private MetricCard storageCard;
+    private MetricCard receiveCard;
+    private MetricCard transmitCard;
+    private MetricCard batteryCard;
+    private MetricCard temperatureCard;
+    private CoreCard coreCard;
+
+    private ViewerLink pairing;
+    private ViewerLink savedPc;
+    private boolean rememberCurrent;
+    private Socket pendingSocket;
+    private boolean foreground;
+    private boolean paused;
+    private boolean inFlight;
+    private boolean closed;
+    private int generation;
+    private long lastSequence;
+    private long receivedAt;
+    private int failures;
+    private String skippedEndpoint;
+
+    @Override public void onCreate(Bundle savedState) {
+        super.onCreate(savedState);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(PAGE);
+        LinearLayout content = column();
+        content.setPadding(dp(20), dp(24), dp(20), dp(24));
+        scroll.addView(content);
+        setContentView(scroll);
+        getWindow().setStatusBarColor(PAGE);
+        getWindow().setNavigationBarColor(PAGE);
+
+        TextView heading = label(content, "Universal Device Dashboard", 27, TEXT);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setAccessibilityHeading(true);
+        label(content, "PC Performance", 15, MUTED);
+
+        pairingPanel = panel(content);
+        TextView pairTitle = label(pairingPanel, "Connect to your PC", 20, TEXT);
+        pairTitle.setAccessibilityHeading(true);
+        label(pairingPanel, "Connect to the same Wi‑Fi. On the PC, open Devices → Remote devices and start sharing.", 14, MUTED);
+        nearby = label(pairingPanel, "Looking for PCs nearby…", 13, MUTED);
+        discovery = new PcDiscovery(this, this::nearbyChanged);
+        code = new EditText(this);
+        code.setSingleLine(true);
+        code.setHint("Paste pairing code");
+        code.setTextColor(TEXT);
+        code.setHintTextColor(MUTED);
+        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(128)});
+        code.setSaveEnabled(false);
+        code.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        pairingPanel.addView(code, width());
+        rememberPc = new CheckBox(this);
+        rememberPc.setText("Remember this PC");
+        rememberPc.setChecked(true);
+        pairingPanel.addView(rememberPc, width());
+        button(pairingPanel, "Connect", this::connect);
+        LinearLayout qrActions = new LinearLayout(this);
+        pairingPanel.addView(qrActions, width());
+        button(qrActions, "Scan QR", () -> chooseQr(QR_CAMERA));
+        button(qrActions, "Open QR image", () -> chooseQr(QR_IMAGE));
+        reconnectButton = button(pairingPanel, "Reconnect to trusted PC", () -> {
+            if (savedPc != null) beginMonitoring(savedPc, true);
+        });
+        forgetButton = button(pairingPanel, "Forget trusted PC", this::forgetPc);
+        showTrustedActions();
+
+        connectionStatus = label(content, "", 14, MUTED);
+        connectionStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
+        monitoring = column();
+        content.addView(monitoring, width());
+        monitoring.setVisibility(View.GONE);
+        LinearLayout controls = new LinearLayout(this);
+        monitoring.addView(controls, width());
+        pauseButton = button(controls, "Pause live updates", this::togglePause);
+        button(controls, "Disconnect", this::disconnect);
+        sampleTime = label(monitoring, "", 13, MUTED);
+        uptime = label(monitoring, "", 14, TEXT);
+
+        cpuCard = new MetricCard(this, monitoring, "CPU", ACCENT, true);
+        memoryCard = new MetricCard(this, monitoring, "Memory", Color.rgb(151, 189, 252), false);
+        gpuCard = new MetricCard(this, monitoring, "GPU", Color.rgb(235, 169, 220), true);
+        storageCard = new MetricCard(this, monitoring, "Storage", Color.rgb(159, 220, 178), false);
+        LinearLayout details = column();
+        LinearLayout.LayoutParams detailLayout = width();
+        detailLayout.topMargin = dp(10);
+        Button toggle = button(monitoring, "Show detailed metrics", () -> {
+            boolean show = details.getVisibility() == View.GONE;
+            details.setVisibility(show ? View.VISIBLE : View.GONE);
+            Button button = monitoring.findViewWithTag("details-toggle");
+            button.setText(show ? "Hide detailed metrics" : "Show detailed metrics");
+            details.animate().cancel();
+            details.setAlpha(1f);
+            if (show) {
+                if (ValueAnimator.areAnimatorsEnabled()) {
+                    details.setAlpha(0f);
+                    details.animate().alpha(1f).setDuration(150).start();
+                }
+                details.post(() -> {
+                    android.graphics.Rect anchor = new android.graphics.Rect(0, 0, details.getWidth(), dp(96));
+                    details.requestRectangleOnScreen(anchor, false);
+                });
+            }
+        });
+        toggle.setTag("details-toggle");
+        monitoring.addView(details, detailLayout);
+        details.setVisibility(View.GONE);
+        coreCard = new CoreCard(this, details);
+        receiveCard = new MetricCard(this, details, "Network receive", Color.rgb(151, 189, 252), "Mb/s");
+        transmitCard = new MetricCard(this, details, "Network send", ACCENT, "Mb/s");
+        batteryCard = new MetricCard(this, details, "Battery", LIVE, false);
+        temperatureCard = new MetricCard(this, details, "GPU temperature", WARNING, "°C");
+        status("Enter your PC’s pairing code.", MUTED);
+        trustedPcStore = new TrustedPcStore(this);
+        worker.execute(this::restoreTrustedPc);
+    }
+
+    @SuppressWarnings("deprecation") // Activity result APIs avoid an AndroidX dependency for this native viewer.
+    private void chooseQr(int request) {
+        generation++;
+        Intent intent = request == QR_CAMERA ? new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                : new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+        try {
+            startActivityForResult(intent, request);
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            status("QR capture is unavailable. Open a QR image or paste the code.", WARNING);
+        }
+    }
+
+    @SuppressWarnings("deprecation") // This build supports Android 10 and newer.
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (result != RESULT_OK || data == null || (request != QR_CAMERA && request != QR_IMAGE)) return;
+        status("Reading pairing QR…", MUTED);
+        worker.execute(() -> {
+            String decoded;
+            try {
+                if (request == QR_CAMERA) {
+                    Bundle extras = data.getExtras();
+                    decoded = QrPairing.decode(extras == null ? null : (Bitmap) extras.get("data"));
+                } else {
+                    try (var bounds = getContentResolver().openInputStream(data.getData());
+                         var image = getContentResolver().openInputStream(data.getData())) {
+                        decoded = QrPairing.decode(bounds, image);
+                    }
+                }
+            } catch (IOException | com.google.zxing.ReaderException | RuntimeException invalid) {
+                runOnUiThread(() -> {
+                    if (!closed && pairing == null) status("Could not read a UDD pairing QR. Move closer or paste the code.", WARNING);
+                });
+                return;
+            }
+            runOnUiThread(() -> {
+                if (closed || pairing != null) return;
+                code.setText(decoded);
+                status("Pairing code ready. Tap Connect to verify your PC.", MUTED);
+            });
+        });
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        foreground = true;
+        discovery.start();
+        if (pairing != null && !paused) status("Updating…", MUTED);
+        schedulePoll(0);
+    }
+
+    @Override protected void onPause() {
+        foreground = false;
+        discovery.stop();
+        generation++;
+        ticker.removeCallbacks(poll);
+        cancelPendingRead();
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        closed = true;
+        ticker.removeCallbacks(poll);
+        cancelPendingRead();
+        worker.shutdown();
+        deadlines.shutdown();
+        super.onDestroy();
+    }
+
+    private void connect() {
+        PairingCode parsed;
+        try {
+            parsed = PairingCode.parse(code.getText().toString());
+        } catch (IllegalArgumentException invalid) {
+            status(invalid.getMessage(), WARNING);
+            return;
+        }
+        code.getText().clear();
+        ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(code.getWindowToken(), 0);
+        beginMonitoring(new ViewerLink(parsed), rememberPc.isChecked());
+    }
+
+    private void beginMonitoring(ViewerLink link, boolean remember) {
+        pairing = link;
+        rememberCurrent = remember;
+        generation++;
+        paused = false;
+        lastSequence = 0;
+        receivedAt = 0;
+        failures = 0;
+        skippedEndpoint = null;
+        pairingPanel.setVisibility(View.GONE);
+        monitoring.setVisibility(View.VISIBLE);
+        pauseButton.setText("Pause live updates");
+        pauseButton.setEnabled(true);
+        sampleTime.setText("");
+        uptime.setText("Uptime · Waiting for a sample");
+        clearMetrics();
+        status(link.enrolled ? "Reconnecting to your trusted PC…" : "Verifying PC identity…", MUTED);
+        schedulePoll(0);
+    }
+
+    private void restoreTrustedPc() {
+        try {
+            ViewerLink restored = trustedPcStore.load();
+            runOnUiThread(() -> {
+                if (closed || generation != 0 || restored == null) return;
+                savedPc = restored;
+                showTrustedActions();
+                if (code.length() == 0 && pairing == null) beginMonitoring(restored, true);
+            });
+        } catch (GeneralSecurityException | IOException | IllegalArgumentException unavailable) {
+            runOnUiThread(() -> {
+                if (!closed && generation == 0) status("Saved PC unavailable. Enter a new pairing code.", WARNING);
+            });
+        }
+    }
+
+    private void clearMetrics() {
+        for (MetricCard card : new MetricCard[]{cpuCard, memoryCard, gpuCard, storageCard,
+                receiveCard, transmitCard, batteryCard, temperatureCard}) card.clear();
+        coreCard.clear();
+    }
+
+    private void remember(ViewerLink link) {
+        savedPc = link;
+        showTrustedActions();
+        worker.execute(() -> {
+            try {
+                trustedPcStore.save(link);
+            } catch (GeneralSecurityException | IOException unavailable) {
+                runOnUiThread(() -> {
+                    if (!closed && pairing == link) status("Connected · Could not remember this PC", WARNING);
+                });
+            }
+        });
+    }
+
+    private void forgetPc() {
+        ViewerLink previous = savedPc;
+        savedPc = null;
+        showTrustedActions();
+        worker.execute(() -> {
+            if (!trustedPcStore.forget()) runOnUiThread(() -> {
+                if (!closed && savedPc == null) {
+                    savedPc = previous;
+                    showTrustedActions();
+                    status("Could not remove the saved PC.", WARNING);
+                }
+            });
+        });
+    }
+
+    private void showTrustedActions() {
+        int visibility = savedPc == null ? View.GONE : View.VISIBLE;
+        reconnectButton.setVisibility(visibility);
+        forgetButton.setVisibility(visibility);
+    }
+
+    private void disconnect() {
+        pairing = null;
+        generation++;
+        ticker.removeCallbacks(poll);
+        cancelPendingRead();
+        monitoring.setVisibility(View.GONE);
+        pairingPanel.setVisibility(View.VISIBLE);
+        status("Disconnected. Enter a pairing code to connect again.", MUTED);
+    }
+
+    private void togglePause() {
+        paused = !paused;
+        generation++;
+        ticker.removeCallbacks(poll);
+        pauseButton.setText(paused ? "Resume live updates" : "Pause live updates");
+        if (paused) {
+            cancelPendingRead();
+            status("Paused", WARNING);
+        }
+        else {
+            status("Updating…", MUTED);
+            schedulePoll(0);
+        }
+    }
+
+    private void schedulePoll(long delay) {
+        ticker.removeCallbacks(poll);
+        if (!closed && foreground && pairing != null && !paused) ticker.postDelayed(poll, delay);
+    }
+
+    private void poll() {
+        if (inFlight || closed || !foreground || paused || pairing == null) return;
+        inFlight = true;
+        ViewerLink current = failures > 0 ? discoveredRoute(pairing) : pairing;
+        Socket socket = new Socket();
+        pendingSocket = socket;
+        int request = generation;
+        worker.execute(() -> {
+            RemoteSnapshot sample = null;
+            String error = null;
+            boolean permanent = false;
+            try {
+                sample = PcConnection.receive(current, socket, deadlines);
+            } catch (PcConnection.Rejected rejected) {
+                error = rejected.getMessage();
+                permanent = true;
+            } catch (SSLHandshakeException | GeneralSecurityException rejected) {
+                error = "Could not verify the PC’s identity.";
+                permanent = !current.enrolled;
+            } catch (IOException unreachable) {
+                error = "Reconnecting… Check Wi‑Fi and that PC sharing is on.";
+            } catch (java.util.concurrent.RejectedExecutionException closing) {
+                return;
+            }
+            RemoteSnapshot result = sample;
+            String message = error;
+            boolean rejected = permanent;
+            runOnUiThread(() -> completePoll(request, current, result, message, rejected));
+        });
+    }
+
+    private void completePoll(int request, ViewerLink attempted, RemoteSnapshot sample, String error, boolean rejected) {
+        inFlight = false;
+        pendingSocket = null;
+        if (closed) return;
+        if (request != generation || !foreground || paused || pairing == null) {
+            schedulePoll(0);
+            return;
+        }
+        if (rejected) {
+            pairing = null;
+            pauseButton.setEnabled(false);
+            status(receivedAt == 0 ? error : error + " Showing the last sample.", WARNING);
+            return;
+        }
+        if (sample == null && error == null) {
+            if (rememberCurrent) remember(pairing);
+            status("Paired · Waiting for a PC sample", MUTED);
+            schedulePoll(0);
+            return;
+        }
+        if (sample == null) {
+            failures = Math.min(5, failures + 1);
+            if (attempted != pairing) skippedEndpoint = endpointName(attempted);
+            String state = failures > 2 ? "Disconnected · Retrying. " + error : error;
+            status(receivedAt == 0 ? state : state + " Showing the last sample.", WARNING);
+            long wait = Math.min(30_000, RETRY_MS * (1L << Math.min(failures - 1, 3)));
+            schedulePoll(wait + ThreadLocalRandom.current().nextInt(500));
+            return;
+        }
+        failures = 0;
+        skippedEndpoint = null;
+        if (attempted != pairing) {
+            pairing = attempted;
+            if (rememberCurrent) remember(attempted);
+        }
+        if (sample.sequence != lastSequence) {
+            if (sample.sequence < lastSequence) clearMetrics();
+            lastSequence = sample.sequence;
+            receivedAt = SystemClock.elapsedRealtime();
+            showSample(sample);
+            status("Live · Updating every 2 seconds", LIVE);
+        } else if (SystemClock.elapsedRealtime() - receivedAt > STALE_MS) {
+            status("Waiting for a fresh PC sample", WARNING);
+        }
+        schedulePoll(POLL_MS);
+    }
+
+    private void nearbyChanged(List<PcDiscovery.Pc> pcs) {
+        nearbyPcs = pcs;
+        skippedEndpoint = null;
+        String message = pcs.isEmpty() ? "Looking for PCs nearby…"
+                : pcs.size() == 1 ? "1 UDD PC nearby" : pcs.size() + " UDD PCs nearby";
+        nearby.setText(message);
+        if (foreground && pairing != null && pairing.enrolled && failures > 0 && !inFlight && !pcs.isEmpty()) {
+            schedulePoll(0);
+        }
+    }
+
+    private ViewerLink discoveredRoute(ViewerLink previous) {
+        if (!previous.enrolled) return previous;
+        String prefix = previous.fingerprintPrefix();
+        for (PcDiscovery.Pc pc : nearbyPcs) {
+            String endpoint = pc.address + ":" + pc.port;
+            if (!pc.fingerprintPrefix.equals(prefix) || endpoint.equals(skippedEndpoint)
+                    || endpoint.equals(endpointName(previous))) continue;
+            try {
+                return previous.at(InetAddress.getByName(pc.address), pc.port);
+            } catch (UnknownHostException invalid) {
+                // Discovery supplies a validated numeric IPv4 address.
+            }
+        }
+        return previous;
+    }
+
+    private static String endpointName(ViewerLink link) {
+        return link.endpoint.address.getHostAddress() + ":" + link.endpoint.port;
+    }
+
+    private void cancelPendingRead() {
+        if (pendingSocket != null) PcConnection.close(pendingSocket);
+    }
+
+    private void showSample(RemoteSnapshot sample) {
+        Locale locale = Locale.getDefault();
+        cpuCard.append(sample.sampledAt, sample.cpu, percent(sample.cpu, sample.cpuStatus), "Utilization");
+        gpuCard.append(sample.sampledAt, sample.gpu, percent(sample.gpu, sample.gpuStatus), "Utilization");
+        storageCard.append(sample.sampledAt, sample.storage, percent(sample.storage, sample.storageStatus), "Used space");
+        Double memoryPercent = sample.memoryTotal == null ? null : 100.0 * sample.memoryUsed / sample.memoryTotal;
+        String memory = sample.memoryTotal == null ? "" : String.format(locale,
+                "%.2f / %.2f GiB used", sample.memoryUsed / 1_073_741_824d, sample.memoryTotal / 1_073_741_824d);
+        memoryCard.append(sample.sampledAt, memoryPercent, percent(memoryPercent, sample.memoryStatus), memory);
+        coreCard.append(sample);
+        appendRate(receiveCard, sample.sampledAt, sample.receiveBytesPerSecond, sample.receiveStatus);
+        appendRate(transmitCard, sample.sampledAt, sample.transmitBytesPerSecond, sample.transmitStatus);
+        batteryCard.append(sample.sampledAt, sample.battery, percent(sample.battery, sample.batteryStatus), "PC battery charge");
+        String temperature = sample.gpuTemperature == null ? sample.gpuTemperatureStatus
+                : String.format(locale, "%.1f °C", sample.gpuTemperature);
+        temperatureCard.append(sample.sampledAt, sample.gpuTemperature, temperature, "Hottest reported PC GPU");
+        String elapsed = sample.uptime == null ? sample.uptimeStatus : String.format(locale, "%dd %dh %dm",
+                sample.uptime / 86_400, sample.uptime % 86_400 / 3_600, sample.uptime % 3_600 / 60);
+        uptime.setText("Uptime · " + elapsed);
+        sampleTime.setText("Last PC sample " + DateFormat.getTimeInstance().format(new Date(sample.sampledAt)));
+    }
+
+    private static void appendRate(MetricCard card, long time, Double bytesPerSecond, String missing) {
+        Double megabits = bytesPerSecond == null ? null : bytesPerSecond / 125_000d;
+        String detail = bytesPerSecond == null ? missing
+                : String.format(Locale.getDefault(), "%.1f KiB/s", bytesPerSecond / 1024);
+        card.append(time, megabits, detail, "Throughput graph in Mb/s");
+    }
+
+    private void status(String message, int color) {
+        connectionStatus.setTextColor(color);
+        if (!message.contentEquals(connectionStatus.getText())) connectionStatus.setText(message);
+    }
+
+    private static final class MetricCard {
+        private final LinearLayout content;
+        private final TextView value;
+        private final TextView detail;
+        private final PerformanceChart chart;
+
+        MetricCard(ViewerActivity owner, LinearLayout parent, String title, int accent, boolean adaptiveScale) {
+            this(owner, parent, title, accent, adaptiveScale, null);
+        }
+
+        MetricCard(ViewerActivity owner, LinearLayout parent, String title, int accent, String unit) {
+            this(owner, parent, title, accent, false, unit);
+        }
+
+        private MetricCard(ViewerActivity owner, LinearLayout parent, String title, int accent,
+                boolean adaptiveScale, String unit) {
+            LinearLayout card = owner.surface();
+            content = card;
+            LinearLayout.LayoutParams layout = width();
+            layout.topMargin = owner.dp(10);
+            parent.addView(card, layout);
+            TextView name = owner.label(card, title, 15, TEXT);
+            name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            name.setAccessibilityHeading(true);
+            value = owner.label(card, "—", 23, accent);
+            value.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            detail = owner.label(card, "", 12, MUTED);
+            detail.setMinLines(2);
+            name.setPadding(0, 0, 0, 0);
+            value.setPadding(0, 0, 0, 0);
+            detail.setPadding(0, 0, 0, 0);
+            chart = unit == null ? new PerformanceChart(owner, title, accent, adaptiveScale)
+                    : new PerformanceChart(owner, title, accent, unit);
+            LinearLayout.LayoutParams chartLayout = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, owner.dp(128));
+            card.addView(chart, chartLayout);
+        }
+
+        void append(long time, Double percent, String label, String context) {
+            value.setText(label);
+            detail.setText(context);
+            chart.append(time, percent);
+        }
+
+        void clear() {
+            value.setText("—");
+            detail.setText("");
+            chart.clear();
+        }
+    }
+
+    private static final class CoreCard implements AdapterView.OnItemSelectedListener {
+        private final MetricCard card;
+        private final Spinner selector;
+        private final ArrayDeque<RemoteSnapshot> history = new ArrayDeque<>();
+        private int selected;
+        private int count;
+
+        CoreCard(ViewerActivity owner, LinearLayout parent) {
+            card = new MetricCard(owner, parent, "CPU cores", ACCENT, true);
+            selector = new Spinner(owner, Spinner.MODE_DROPDOWN);
+            selector.setContentDescription("Select logical CPU");
+            card.content.addView(selector, 1, width());
+            selector.setVisibility(View.GONE);
+            selector.setOnItemSelectedListener(this);
+        }
+
+        @Override public void onItemSelected(AdapterView<?> view, View row, int position, long id) {
+            if (position == selected) return;
+            selected = position;
+            card.clear();
+            for (RemoteSnapshot sample : history) plot(sample);
+        }
+
+        @Override public void onNothingSelected(AdapterView<?> view) {}
+
+        void append(RemoteSnapshot sample) {
+            if (sample.cores != null && sample.cores.length != count) {
+                clear();
+                count = sample.cores.length;
+                String[] choices = new String[count];
+                for (int index = 0; index < count; index++) choices[index] = "Logical CPU " + index;
+                ArrayAdapter<String> options = new ArrayAdapter<>(selector.getContext(), android.R.layout.simple_spinner_item, choices);
+                options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                selector.setAdapter(options);
+                selector.setVisibility(View.VISIBLE);
+            }
+            history.addLast(sample);
+            while (history.size() > 60 || sample.sampledAt - history.getFirst().sampledAt > ChartScale.MAX_WINDOW_MS) {
+                history.removeFirst();
+            }
+            plot(sample);
+        }
+
+        private void plot(RemoteSnapshot sample) {
+            Double value = sample.cores == null || selected >= sample.cores.length ? null : sample.cores[selected];
+            card.append(sample.sampledAt, value, percent(value, sample.coresStatus), "Logical processor utilization");
+        }
+
+        void clear() {
+            history.clear();
+            count = 0;
+            selected = 0;
+            selector.setAdapter(null);
+            selector.setVisibility(View.GONE);
+            card.clear();
+        }
+    }
+
+    private LinearLayout column() {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.VERTICAL);
+        return view;
+    }
+
+    private LinearLayout panel(LinearLayout parent) {
+        LinearLayout view = surface();
+        LinearLayout.LayoutParams layout = width();
+        layout.topMargin = dp(12);
+        parent.addView(view, layout);
+        return view;
+    }
+
+    private LinearLayout surface() {
+        LinearLayout view = column();
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(SURFACE);
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(1), BORDER);
+        view.setBackground(background);
+        view.setPadding(dp(14), dp(12), dp(14), dp(10));
+        return view;
+    }
+
+    private TextView label(LinearLayout parent, String text, int size, int color) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setPadding(0, dp(5), 0, dp(5));
+        parent.addView(view, width());
+        return view;
+    }
+
+    private Button button(LinearLayout parent, String text, Runnable action) {
+        Button view = new Button(this);
+        view.setText(text);
+        view.setAllCaps(false);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(10));
+        shape.setColor(Color.rgb(51, 44, 72));
+        shape.setStroke(dp(1), BORDER);
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.rgb(94, 72, 117)), shape, null));
+        view.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
+                new int[]{MUTED, TEXT}));
+        view.setMinHeight(dp(48));
+        view.setOnClickListener(clicked -> action.run());
+        LinearLayout.LayoutParams layout = parent.getOrientation() == LinearLayout.VERTICAL
+                ? width() : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        layout.topMargin = dp(6);
+        if (parent.getOrientation() == LinearLayout.HORIZONTAL && parent.getChildCount() > 0) layout.setMarginStart(dp(8));
+        parent.addView(view, layout);
+        return view;
+    }
+
+    private static LinearLayout.LayoutParams width() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private static String percent(Double value, String missing) {
+        return value == null ? missing : String.format(Locale.getDefault(), "%.1f%%", value);
+    }
+}

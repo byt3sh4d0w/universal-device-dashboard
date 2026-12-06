@@ -43,7 +43,6 @@ export function useTelemetry(preferences: Preferences) {
       try {
         const snapshot = await desktop.snapshot();
         if (disposed) return;
-        if (snapshot?.schemaVersion !== 1 && snapshot !== null) throw new Error('Snapshot schema mismatch');
         consecutiveFailures = 0;
         setConnectionError(false);
         if (snapshot) {
