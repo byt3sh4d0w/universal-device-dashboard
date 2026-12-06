@@ -136,3 +136,11 @@ The Windows GNU release build launched and displayed live CPU, memory, storage, 
 - The rebuilt Windows EXE opened a responding window. In one smoke run the native window handle appeared after 0.35 seconds. The dashboard process used 203.1 ms of CPU time during a ten-second sample and had a 34.7 MiB working set at the end. This measurement covers the main process only. It excludes WebView child processes and does not compare recording enabled and disabled.
 - The current Android Viewer 0.3.0 APK remains at `android-viewer/build/sdk/udd-viewer-debug.apk`. The Windows distributable path is `src-tauri/target/release/universal-device-dashboard.exe`.
 - The existing APK passed Android signature verification again. The temporary pre-build Windows executable was removed after the replacement launched successfully.
+
+## UDD Mobile 0.4.0-preview.1 — Android layout
+
+The first mobile redesign increment uses the specified dark palette and preserves full-width, single-column charts. Overview shows the eight supported live chart cards. Performance provides logical CPU selection, and Devices contains discovery, QR and text pairing and trusted PC controls. Navigation stays below the scrollable content and remembers each tab's scroll position when switching. This increment reuses the existing secure transport and bounded chart buffers.
+
+The SDK build and APK signature verification passed. Package identity is `io.universaldevicedashboard.viewer` and version code increased from 6 to 7. The signer matches Viewer 0.3.0. Standalone JVM suites passed 16 chart-scale checks, seven pairing cases and 14 discovery endpoint cases. Installing over an existing copy, layout at different screen sizes and physical Wi-Fi acceptance remain unverified because ADB found no attached device and no emulator was installed. No runtime performance figures were collected.
+
+The build replaces the APK at `android-viewer/build/sdk/udd-viewer-debug.apk`. The current desktop build is shared with the December 6 Windows preview. Continue with interactive chart expansion and time ranges, local Android telemetry with separate history buffers, persistent settings, and an authorized historical and diagnostic read path.

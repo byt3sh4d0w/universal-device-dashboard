@@ -55,7 +55,7 @@ try {
     Invoke-BuildTool (Join-Path $jdkPath 'bin/java.exe') $prepareDex $jar $dexViewer
     Invoke-BuildTool (Join-Path $jdkPath 'bin/java.exe') $prepareDex $qrDecoder $dexQrDecoder
     Invoke-BuildTool (Join-Path $buildTools 'd8.bat') '--lib' $androidJar '--min-api' '29' '--output' $dex $dexViewer $dexQrDecoder
-    Invoke-BuildTool (Join-Path $buildTools 'aapt2.exe') 'link' '-I' $androidJar '--manifest' $manifest '-A' $assets '--min-sdk-version' '29' '--target-sdk-version' '34' '--version-code' '6' '--version-name' '0.3.0' '--debug-mode' '-o' $raw
+    Invoke-BuildTool (Join-Path $buildTools 'aapt2.exe') 'link' '-I' $androidJar '--manifest' $manifest '-A' $assets '--min-sdk-version' '29' '--target-sdk-version' '34' '--version-code' '7' '--version-name' '0.4.0-preview.1' '--debug-mode' '-o' $raw
     Invoke-BuildTool (Join-Path $jdkPath 'bin/jar.exe') '--update' '--file' $raw '-C' $dex 'classes.dex'
     Invoke-BuildTool (Join-Path $buildTools 'zipalign.exe') '-f' '4' $raw $aligned
 

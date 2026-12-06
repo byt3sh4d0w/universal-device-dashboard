@@ -1,6 +1,5 @@
 package io.universaldevicedashboard.viewer;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -49,14 +48,15 @@ import java.util.concurrent.ScheduledExecutorService;
 import javax.net.ssl.SSLHandshakeException;
 
 public final class ViewerActivity extends Activity {
-    private static final int TEXT = Color.rgb(240, 235, 250);
-    private static final int MUTED = Color.rgb(183, 174, 205);
-    private static final int PAGE = Color.rgb(24, 25, 39);
-    private static final int SURFACE = Color.rgb(35, 36, 53);
-    private static final int BORDER = Color.rgb(57, 56, 78);
-    private static final int ACCENT = Color.rgb(206, 174, 255);
-    private static final int LIVE = Color.rgb(145, 226, 192);
-    private static final int WARNING = Color.rgb(247, 197, 137);
+    private static final int TEXT = 0xfff1f5f9;
+    private static final int MUTED = 0xff94a3b8;
+    private static final int PAGE = 0xff0b0e15;
+    private static final int SURFACE = 0xff151925;
+    private static final int ELEVATED = 0xff1b2030;
+    private static final int BORDER = 0xff303442;
+    private static final int ACCENT = 0xffa78bfa;
+    private static final int LIVE = 0xff4ade80;
+    private static final int WARNING = 0xfff59e0b;
     private static final int POLL_MS = 2_000;
     private static final int RETRY_MS = 5_000;
     private static final int STALE_MS = 7_000;
@@ -70,6 +70,15 @@ public final class ViewerActivity extends Activity {
 
     private LinearLayout pairingPanel;
     private LinearLayout monitoring;
+    private LinearLayout performance;
+    private LinearLayout devices;
+    private ScrollView scroll;
+    private TextView detailAvailability;
+    private TextView overviewAvailability;
+    private final Button[] tabs = new Button[3];
+    private final int[] savedScroll = new int[3];
+    private int selectedTab;
+    private boolean hasMonitoringView;
     private EditText code;
     private TextView connectionStatus;
     private TextView sampleTime;
@@ -108,22 +117,28 @@ public final class ViewerActivity extends Activity {
 
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
-        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = column();
+        root.setBackgroundColor(PAGE);
+        scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(PAGE);
         LinearLayout content = column();
-        content.setPadding(dp(20), dp(24), dp(20), dp(24));
+        content.setPadding(dp(16), dp(16), dp(16), dp(20));
         scroll.addView(content);
-        setContentView(scroll);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
         getWindow().setStatusBarColor(PAGE);
         getWindow().setNavigationBarColor(PAGE);
 
-        TextView heading = label(content, "Universal Device Dashboard", 27, TEXT);
+        TextView heading = label(content, "UDD Mobile", 25, TEXT);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         heading.setAccessibilityHeading(true);
-        label(content, "PC Performance", 15, MUTED);
+        connectionStatus = label(content, "", 14, MUTED);
+        connectionStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
 
-        pairingPanel = panel(content);
+        devices = column();
+        content.addView(devices, width());
+        pairingPanel = panel(devices);
         TextView pairTitle = label(pairingPanel, "Connect to your PC", 20, TEXT);
         pairTitle.setAccessibilityHeading(true);
         label(pairingPanel, "Connect to the same Wi‑Fi. On the PC, open Devices → Remote devices and start sharing.", 14, MUTED);
@@ -154,12 +169,8 @@ public final class ViewerActivity extends Activity {
         forgetButton = button(pairingPanel, "Forget trusted PC", this::forgetPc);
         showTrustedActions();
 
-        connectionStatus = label(content, "", 14, MUTED);
-        connectionStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-
         monitoring = column();
         content.addView(monitoring, width());
-        monitoring.setVisibility(View.GONE);
         LinearLayout controls = new LinearLayout(this);
         monitoring.addView(controls, width());
         pauseButton = button(controls, "Pause live updates", this::togglePause);
@@ -168,41 +179,62 @@ public final class ViewerActivity extends Activity {
         uptime = label(monitoring, "", 14, TEXT);
 
         cpuCard = new MetricCard(this, monitoring, "CPU", ACCENT, true);
-        memoryCard = new MetricCard(this, monitoring, "Memory", Color.rgb(151, 189, 252), false);
-        gpuCard = new MetricCard(this, monitoring, "GPU", Color.rgb(235, 169, 220), true);
-        storageCard = new MetricCard(this, monitoring, "Storage", Color.rgb(159, 220, 178), false);
-        LinearLayout details = column();
-        LinearLayout.LayoutParams detailLayout = width();
-        detailLayout.topMargin = dp(10);
-        Button toggle = button(monitoring, "Show detailed metrics", () -> {
-            boolean show = details.getVisibility() == View.GONE;
-            details.setVisibility(show ? View.VISIBLE : View.GONE);
-            Button button = monitoring.findViewWithTag("details-toggle");
-            button.setText(show ? "Hide detailed metrics" : "Show detailed metrics");
-            details.animate().cancel();
-            details.setAlpha(1f);
-            if (show) {
-                if (ValueAnimator.areAnimatorsEnabled()) {
-                    details.setAlpha(0f);
-                    details.animate().alpha(1f).setDuration(150).start();
-                }
-                details.post(() -> {
-                    android.graphics.Rect anchor = new android.graphics.Rect(0, 0, details.getWidth(), dp(96));
-                    details.requestRectangleOnScreen(anchor, false);
-                });
-            }
-        });
-        toggle.setTag("details-toggle");
-        monitoring.addView(details, detailLayout);
-        details.setVisibility(View.GONE);
-        coreCard = new CoreCard(this, details);
-        receiveCard = new MetricCard(this, details, "Network receive", Color.rgb(151, 189, 252), "Mb/s");
-        transmitCard = new MetricCard(this, details, "Network send", ACCENT, "Mb/s");
-        batteryCard = new MetricCard(this, details, "Battery", LIVE, false);
-        temperatureCard = new MetricCard(this, details, "GPU temperature", WARNING, "°C");
+        memoryCard = new MetricCard(this, monitoring, "Memory", 0xff60a5fa, false);
+        gpuCard = new MetricCard(this, monitoring, "GPU", 0xff2dd4bf, true);
+        storageCard = new MetricCard(this, monitoring, "Storage", 0xfffbbf24, false);
+        receiveCard = new MetricCard(this, monitoring, "Network download", 0xff38bdf8, "Mb/s");
+        transmitCard = new MetricCard(this, monitoring, "Network upload", 0xfff472b6, "Mb/s");
+        batteryCard = new MetricCard(this, monitoring, "Battery", LIVE, false);
+        temperatureCard = new MetricCard(this, monitoring, "GPU temperature", WARNING, "°C");
+        overviewAvailability = label(content, "Pair a PC in Devices to see live readings.", 14, MUTED);
+        performance = column();
+        content.addView(performance, width());
+        TextView performanceTitle = label(performance, "Performance", 20, TEXT);
+        performanceTitle.setAccessibilityHeading(true);
+        detailAvailability = label(performance, "Pair a PC in Devices to inspect logical CPU activity.", 14, MUTED);
+        coreCard = new CoreCard(this, performance);
+
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.setBackgroundColor(ELEVATED);
+        navigation.setPadding(dp(8), dp(4), dp(8), dp(8));
+        root.addView(navigation, width());
+        String[] destinations = {"Overview", "Performance", "Devices"};
+        for (int index = 0; index < destinations.length; index++) {
+            int destination = index;
+            tabs[index] = button(navigation, destinations[index], () -> selectTab(destination));
+            tabs[index].setPadding(dp(2), 0, dp(2), 0);
+        }
+        selectTab(savedState == null ? 2 : savedState.getInt("selectedTab", 2));
         status("Enter your PC’s pairing code.", MUTED);
         trustedPcStore = new TrustedPcStore(this);
         worker.execute(this::restoreTrustedPc);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt("selectedTab", selectedTab);
+    }
+
+    private void selectTab(int destination) {
+        if (destination < 0 || destination >= tabs.length) destination = 2;
+        savedScroll[selectedTab] = scroll.getScrollY();
+        selectedTab = destination;
+        updateSections();
+        int target = savedScroll[destination];
+        scroll.post(() -> scroll.scrollTo(0, target));
+    }
+
+    private void updateSections() {
+        monitoring.setVisibility(selectedTab == 0 && hasMonitoringView ? View.VISIBLE : View.GONE);
+        overviewAvailability.setVisibility(selectedTab == 0 && !hasMonitoringView ? View.VISIBLE : View.GONE);
+        performance.setVisibility(selectedTab == 1 ? View.VISIBLE : View.GONE);
+        detailAvailability.setVisibility(hasMonitoringView ? View.GONE : View.VISIBLE);
+        coreCard.card.content.setVisibility(hasMonitoringView ? View.VISIBLE : View.GONE);
+        devices.setVisibility(selectedTab == 2 ? View.VISIBLE : View.GONE);
+        for (int index = 0; index < tabs.length; index++) {
+            tabs[index].setSelected(index == selectedTab);
+            tabs[index].setTextColor(index == selectedTab ? ACCENT : TEXT);
+        }
     }
 
     @SuppressWarnings("deprecation") // Activity result APIs avoid an AndroidX dependency for this native viewer.
@@ -297,13 +329,13 @@ public final class ViewerActivity extends Activity {
         receivedAt = 0;
         failures = 0;
         skippedEndpoint = null;
-        pairingPanel.setVisibility(View.GONE);
-        monitoring.setVisibility(View.VISIBLE);
+        hasMonitoringView = true;
         pauseButton.setText("Pause live updates");
         pauseButton.setEnabled(true);
         sampleTime.setText("");
         uptime.setText("Uptime · Waiting for a sample");
         clearMetrics();
+        selectTab(0);
         status(link.enrolled ? "Reconnecting to your trusted PC…" : "Verifying PC identity…", MUTED);
         schedulePoll(0);
     }
@@ -370,8 +402,9 @@ public final class ViewerActivity extends Activity {
         generation++;
         ticker.removeCallbacks(poll);
         cancelPendingRead();
-        monitoring.setVisibility(View.GONE);
-        pairingPanel.setVisibility(View.VISIBLE);
+        hasMonitoringView = false;
+        clearMetrics();
+        selectTab(2);
         status("Disconnected. Enter a pairing code to connect again.", MUTED);
     }
 
@@ -576,7 +609,7 @@ public final class ViewerActivity extends Activity {
             chart = unit == null ? new PerformanceChart(owner, title, accent, adaptiveScale)
                     : new PerformanceChart(owner, title, accent, unit);
             LinearLayout.LayoutParams chartLayout = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, owner.dp(128));
+                    ViewGroup.LayoutParams.MATCH_PARENT, owner.dp(156));
             card.addView(chart, chartLayout);
         }
 
@@ -692,7 +725,7 @@ public final class ViewerActivity extends Activity {
         view.setAllCaps(false);
         GradientDrawable shape = new GradientDrawable();
         shape.setCornerRadius(dp(10));
-        shape.setColor(Color.rgb(51, 44, 72));
+        shape.setColor(ELEVATED);
         shape.setStroke(dp(1), BORDER);
         view.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.rgb(94, 72, 117)), shape, null));
         view.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
