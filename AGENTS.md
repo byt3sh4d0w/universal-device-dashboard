@@ -123,6 +123,7 @@ If documents conflict, stop and identify the conflict. Do not silently invent a 
 - Keep changes focused on the requested task.
 - Do not overwrite user work or perform broad rewrites without approval.
 - Do not commit generated binaries, caches, secrets or local machine data.
+- After verifying each completed dashboard update, commit the intended source changes and push them to `byt3sh4d0w/universal-device-dashboard`. Publish verified Windows EXE and Android APK builds as GitHub Release assets when those builds change. Report the commit and release links, or record the specific blocker.
 - Summarize changed files, tests run, outcomes, limitations and decisions requiring approval.
 - If blocked, report the exact blocker and the smallest next action.
 

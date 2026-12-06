@@ -2,7 +2,11 @@
 
 ## Active Tauri boundary
 
-The foundation exposes only get_snapshot, list_devices and set_refresh_interval to the local main window. The build script registers these commands with the Tauri application manifest, and local-dashboard capability explicitly permits them. There are no shell/filesystem plugins, remote-origin capabilities, arbitrary path inputs, destructive commands or network listeners. set_refresh_interval validates integer seconds in Rust, independently of UI controls.
+The local main window can read telemetry and inventories, set the bounded sampling interval, request native process confirmation, and control Android sharing. The Tauri manifest and capability explicitly list the individual commands. See [internal API](API.md).
+
+Desktop remote sharing is off at startup. The local window starts or stops monitoring on a selected private IPv4 address for a configurable duration. The viewer pins the PC’s TLS certificate before transmitting a one-use invitation or monitoring credential. The listener serves aggregate telemetry. The separate standalone pilot uses manually enrolled client certificates. See [Android viewer setup](docs/ANDROID_VIEWER.md) and [remote protocol](docs/REMOTE_PROTOCOL.md).
+
+Inventory accepts only a fixed selector. On Windows the process command checks a fresh local snapshot, opens the candidate under current OS permissions, checks owner, session and protected-process status, then asks for confirmation in a Windows dialog with Cancel selected by default. The backend reopens the process, checks its precise creation timestamp and uses the checked process handle to issue termination. Logs record the action outcome without the process name or PID.
 
 Production CSP permits bundled scripts and IPC connections only. Inline styles remain enabled for chart layout; script evaluation and external script sources are not enabled. Development Vite is bound to loopback; its HTTP/HMR access is development-only and is not a metrics server. Native OS reads execute as the current user. Snapshot data is untrusted display text and must pass through React escaping; charts receive numeric series only.
 
@@ -13,13 +17,13 @@ Threat register:
 | Boundary | Threat | Mitigation / remaining verification |
 |---|---|---|
 | OS metadata to webview | Process/interface names contain markup | React text rendering; no innerHTML; verify rendered malicious-name fixtures |
-| Webview to commands | Compromised UI requests broad native access | Only three registered commands; no shell or user-supplied path; Rust interval bounds |
+| Webview to commands | Compromised UI requests broad native access | Explicit local command allowlist, bounded selectors, no shell or user-supplied path, and native confirmation for process termination |
 | Collector to snapshot cache | Slow UI accumulates samples | Single latest Arc snapshot; bounded frontend chart/alert history |
-| Webview to network | Leaked local telemetry | Production connect-src restricted to IPC; no remote capability or client upload code |
+| Webview to network | Leaked local telemetry | Production connect-src restricted to IPC. The Rust sharing command requires an explicit local start. |
 | Process snapshot to action | PID reuse targets another process | No action implemented; future action must revalidate with stronger platform identity |
 | Dependency/build system | Package compromise or missing prerequisites | Lockfiles and limited dependencies; transitive advisory checks and real builds required |
 
-Remote pairing, authentication, encryption, credential storage and command replay defenses remain design-only in docs/REMOTE_PROTOCOL.md. There is no SQLite or sensitive persistent history in the foundation. Static configuration tests do not replace a real Tauri ACL/runtime test; do not claim that boundary runtime-verified until the desktop runs.
+Invitations exist only in memory. Windows Credential Manager and Linux Secret Service protect the host identity and credential digests. Android encrypts its saved credential using an Android Keystore key. Revocation deletes a viewer’s authorization and closes the current socket. DNS-SD advertisements contain only an endpoint and a certificate fingerprint prefix. Static configuration tests cover the desktop command allowlist. Runtime evidence is tracked in [platform support](docs/PLATFORM_SUPPORT.md).
 
 # Security Model
 

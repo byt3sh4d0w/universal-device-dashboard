@@ -54,6 +54,12 @@ Use temporary directories and fixtures for:
 - Keyboard navigation and focus indicators work.
 - Window resizing does not hide essential controls.
 - No fake data appears in live mode.
+- On the same Wi-Fi, open desktop Devices and confirm remote sharing starts off. Start a session, paste its code into Android, and verify advancing samples and touch inspection. Pause and resume the viewer, then stop desktop sharing and confirm the phone marks the prior reading stale. Try a changed code and a code from a stopped session.
+- Confirm Android discovers the active PC. Pair once with the QR code and again separately with a new manual code. Verify that the code cannot enroll a second phone, processing continues after code expiry, and the selected monitoring duration is enforced.
+- Remember the PC, restart the Android viewer, then stop and restart PC sharing. Confirm the existing phone reconnects without a new invitation. Repeat after a local address change. Revoke that phone from the desktop and confirm its next read is rejected and a different trusted phone can reconnect.
+- In the Android viewer, scroll through CPU, memory, GPU, and storage in order. Check that each card spans the column at standard and large phone widths and at larger font sizes. Verify the first chart window is 15 seconds, grows to one minute, changes the CPU and GPU axis with load, and retains gaps after unavailable samples. Verify steady storage remains flat and touch inspection reports the original value and time.
+- Under Android detailed metrics, select two logical CPUs and verify that switching preserves each core’s recent data. Verify network throughput units, battery availability, and temperature availability against the PC’s collectors.
+- On a native desktop build, sweep across the live Performance charts after the history fills. Check that the tooltip and axis pointer move without leaving rectangular gaps or stale overlays. Repeat while new samples arrive, after scrolling and resizing, and on GPU, disk activity and network detail charts. Record the WebView, display scaling and hardware used.
 
 ### Security tests
 - Recursive scans do not follow symlinks by default.

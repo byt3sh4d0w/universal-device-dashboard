@@ -11,11 +11,11 @@
 ![Rust and React](https://img.shields.io/badge/stack-Rust%20%2B%20React-475569)
 [![MIT License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 
-[Quick start](#quick-start) · [Usage](#usage) · [Platform support](#platform-support) · [Architecture](#architecture) · [Testing](#testing)
+[Downloads](https://github.com/byt3sh4d0w/universal-device-dashboard/releases) · [Quick start](#quick-start) · [Usage](#usage) · [Platform support](#platform-support) · [Architecture](#architecture) · [Testing](#testing)
 
 </div>
 
-**Development preview.** Windows development launch and live telemetry are verified with MSYS2 UCRT64. Linux collectors are implemented and awaiting a native desktop run. Installers are pending.
+**Development preview.** The Windows x64 installer and Android viewer APK are available from [GitHub Releases](https://github.com/byt3sh4d0w/universal-device-dashboard/releases). The Windows desktop executable launched with native telemetry. Clean-machine installer acceptance, Android Wi-Fi acceptance for Viewer 0.3.0, and a native Linux desktop run remain pending.
 
 ## What you can monitor
 
@@ -55,7 +55,7 @@ For MSVC, install the Visual Studio C++ workload and Windows SDK, install and se
 
 ### Linux
 
-Install the Linux development dependencies for your distribution, including WebKitGTK 4.1. In a VM, run from a checkout on the guest filesystem so it can build with Linux dependencies.
+Install the Linux development dependencies for your distribution, including WebKitGTK 4.1 and the D-Bus development package (`libdbus-1-dev` on Debian-based distributions). Persistent trusted phones also need an unlocked desktop Secret Service. In a VM, run from a checkout on the guest filesystem so it can build with Linux dependencies.
 
 ```sh
 npm ci
@@ -77,9 +77,10 @@ The desktop command starts Vite and opens the Tauri window. Keep the terminal op
 | --- | --- |
 | **Windows** | Live development runtime verified with Rust GNU and MSYS2 UCRT64. GPU telemetry was exercised on Intel UHD Graphics. |
 | **Linux** | Core CPU, memory, storage, network, and process collectors are implemented. Desktop build and runtime verification are pending. Linux GPU telemetry is unsupported. |
-| **Other targets** | macOS, Android, remote devices, and network or IoT devices are future scope. |
+| **Android** | Read-only viewer for PC telemetry over the local network. |
+| **Other targets** | macOS, phone telemetry collection, and network or IoT device adapters are future scope. |
 
-Service and application inventories, process termination, and remote monitoring are pending. The [platform evidence](docs/PLATFORM_SUPPORT.md) and [release checklist](docs/RELEASE_CHECKLIST.md) track the remaining verification and packaging work.
+**Services** and **Applications** provide searchable local inventories. Windows reports Service Control Manager entries and applications registered for uninstall. Linux support targets systemd service units and XDG desktop applications. In **Processes**, the row menu offers **End process…** for the Windows collector. A native confirmation and Windows permissions apply. **Devices → Remote devices** starts private-network sharing, creates QR and text invitations, and lists phones you can revoke. See [Android viewer setup](docs/ANDROID_VIEWER.md), [platform evidence](docs/PLATFORM_SUPPORT.md) and the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Architecture
 

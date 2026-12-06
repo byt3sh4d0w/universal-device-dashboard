@@ -8,6 +8,18 @@ The application is a local native desktop program. The MVP does not expose HTTP 
 
 “API” in this document means typed internal interfaces between UI, collectors, metrics, attribution, history and permissions, plus a possible future local IPC protocol for a privileged helper.
 
+### Local inventory and process commands
+
+| Command | Input | Result |
+| --- | --- | --- |
+| `list_inventory` | `kind` is `services` or `applications` | `Metric<InventoryEntry[]>` with `id`, `name`, nullable `detail` and nullable `state`. Runs on demand off the UI thread. |
+| `request_process_end` | `pid` and `startTime` from a fresh local snapshot | Windows confirms in a native dialog. `true` means Windows accepted the termination request, `false` means the user cancelled, and an error describes an unavailable or denied action. |
+| `remote_sharing` | None | An optional active session and, when inactive, a suggested private IPv4 address. Session data includes the code, bound address, expiration and latest authenticated read time. |
+| `start_remote_sharing` | `address`, this PC’s private IPv4 address, and `durationMinutes` (30, 60, 120 or 480) | Starts read-only monitoring and returns session status and its initial invitation if there is room for another trusted phone. |
+| `create_remote_invitation` | None | Replaces the current invitation with a single-use code expiring in up to five minutes. |
+| `revoke_remote_viewer` | `id`, the trusted-phone ID returned by the backend | Removes the phone’s authorization and closes the current socket. |
+| `stop_remote_sharing` | None | Clears the invitation and stops monitoring. Trusted devices remain enrolled. |
+
 ## 2. Internal interfaces
 
 Define Rust traits/types around these responsibilities:
@@ -129,9 +141,15 @@ No HTTP rate limiter is needed. Apply:
 
 ## 10. Privacy and failure handling
 
-- No network transmission of system data.
+- The local dashboard works offline. The opt-in Android viewer has its own limited read-only contract in [REMOTE_PROTOCOL.md](docs/REMOTE_PROTOCOL.md).
 - Do not persist detailed process/file/network information by default.
 - If history fails, live collection continues.
 - If one collector fails, other panels remain available.
 - Missing values are represented as missing/status-bearing values, never silently coerced to zero.
+
+## 11. Local investigation commands
+
+The main desktop window can call `black_box_status`, `black_box_configure`, `black_box_sessions`, `black_box_read`, `black_box_bookmark` and `black_box_diagnose`. Recording, reads and comparisons run through the recorder worker. Reads select a session, metric and time range in UTC epoch milliseconds and report when the row limit truncated the result. Doctor uses the same recording and returns the observations and thresholds behind each finding.
+
+`capture_system_change` collects a manual local inventory snapshot on a blocking worker. `list_system_changes` returns snapshot metadata, and `compare_system_changes` returns bounded differences across two snapshots. A category requires comparable observations in both captures before reporting additions or removals. Android pairing grants access to the live aggregate feed only.
 

@@ -2,6 +2,21 @@
 
 # Database Design
 
+## System Black Box and Change Detective storage
+
+The desktop Black Box stores history in `black-box.sqlite3` in the per-user application data directory. A dedicated worker reads the existing native snapshot cache every ten seconds when the user enables recording. It writes bounded transactions, flushes on a normal stop or shutdown, and prunes old rows in batches once per minute. Live collection runs independently.
+
+- `history_sessions` keeps a database-local session ID, a device ID and the UTC epoch start time in milliseconds.
+- `metric_samples` has a composite key of session, metric and UTC epoch timestamp in milliseconds. The recorder stores CPU and GPU utilization, memory usage in bytes and percent, highest storage utilization, aggregate receive and transmit rates in bytes per second, and reported GPU temperature.
+- Only successful samples carry a number. Warm-up, unavailable, unsupported, permission denied, collector error and recording gap are explicit states.
+- Writes accept up to 512 samples per transaction. Queries use inclusive start and exclusive end times. Scheduled retention deletes up to 4,096 sample rows per pass.
+- The store preserves databases with newer schema versions and reports an error. The current schema holds aggregate metrics and device/session identifiers. The recorder must supply the bounded local device ID and keep process names, executable paths, hostnames, network addresses and SSIDs out of history.
+- Schema 2 preserves v1 samples and adds stale readings, GPU temperature, physical memory utilization, recording preferences, and incident bookmarks. Recording defaults to off with seven days of retention. The user can select one to thirty days. Storage usage is SQLite page count times page size, including free pages that SQLite can reuse.
+- Each app run that records starts a local session on its first fresh sample. The timeline queries one session and metric at a time and reports when its 3,599-row limit cuts off results. CSV export contains the selected readings. JSON also includes the selected range's bookmarks.
+- Schema 3 adds local Change Detective captures. Captures are manual and limited to 24 records of up to 1 MiB each. The inventory contains readable application, service, OS, hardware, driver and adapter information with hashed comparison keys. It excludes network addresses and SSIDs. This count limit is independent of the metrics retention setting.
+
+The remaining sections preserve the earlier proposal for optional settings, scan metadata and future persistence.
+
 ## 1. Purpose and decision
 
 The live dashboard does not require a database. Use bounded in-memory structures for current snapshots and short graph histories.

@@ -9,13 +9,17 @@ Updated during implementation; only executed checks establish a status.
 | Linux local telemetry | Accepted | In progress | /proc parsers implemented and tested on Windows; no Linux build/runtime available |
 | Linux Tauri desktop | Accepted | In progress | No Linux build or runtime claim |
 | macOS | Adapter boundary | Unsupported | No macOS build/runtime |
-| Android / Android TV | Future adapter | Unsupported | No hardware/ADB session |
+| Android PC viewer | Read-only LAN | APK 0.3.0 built and signed | Earlier pairing-code viewer showed live PC readings on the user's phone. Android QR, multicast, and reconnect acceptance are pending. |
+| Black Box and System Doctor | Local desktop | Opt-in recording and four deterministic rules | Windows native recording and desktop checks are recorded in the [foundation ledger](UDD_2.0_FOUNDATION.md). Android history and Linux runtime acceptance are pending. |
+| Change Detective | Local desktop | On-demand snapshots and comparisons | Coverage depends on the available local inventory collectors. See the [foundation ledger](UDD_2.0_FOUNDATION.md). |
+| Android / Android TV as monitored devices | Future adapter | Unsupported | Native client or agent acceptance is pending. |
 | Remote Linux server / Raspberry Pi | Future authenticated agent | Unsupported | No remote transport or pairing |
 | Network / IoT devices | Future protocol-specific adapter | Unsupported | No discovery/probe implementation |
 | Windows GPU | Capability-gated | Tested on Intel UHD Graphics | Native smoke and the MSYS2 desktop launch showed live utilization and dedicated/shared memory fields on 2026-11-17 |
 | Windows resource details | Capability-gated | Native smoke and development launch verified 2026-11-18 | CPU speed and system counts, RAM commit and firmware fields, five Intel GPU engine counters, one disk with active/read/write readings, and local adapter metadata. The running Network view showed live data. |
-| Linux GPU / service / installed-application inventory | Capability-gated | Unsupported | Explicit status shown |
-| Process management | Separate guarded operation | Not implemented in foundation | No destructive command exposed |
+| Linux GPU | Capability-gated | Unsupported | Explicit status shown |
+| Local service and application inventory | Read-only | Windows SCM and uninstall registry, Linux systemd and XDG | Windows native test matched 290 services and 71 application entries against independent OS queries. Linux parser tests passed in the Windows harness. Linux runtime acceptance is pending. |
+| Process management | Guarded local operation | Windows confirmation and same-user, same-session termination | Native tests rejected protected targets and an incorrect identity, and ended a disposable child after an exact identity match. Linux termination is pending. |
 
 The local MVP requires a real desktop launch, updating native metrics, successful capability discovery and navigation, meaningful tests, documented errors and responsive UI. A browser rendering test cannot substitute for Tauri IPC verification. The remote definition of done is separate and is listed in [REMOTE_PROTOCOL.md](REMOTE_PROTOCOL.md).
 

@@ -28,7 +28,7 @@ Hardware: `{cpuBrand, cpuVendor, physicalCores, logicalProcessors, architecture,
 
 The detail views use additive snapshot fields `cpuDetails`, `memoryDetails`, `storageActivity` and `networkDetails`, which are nullable on platforms without those collectors. GPU rows also carry engine readings and nullable driver metadata. Series for individual disks, adapters and GPU engines share the bounded frontend history. Network addresses are local display data and are not added to chart history.
 Capability: `{id: string, status: 'supported'|'unsupported'|'unavailable', reason: string|null}`.
-Commands: `get_snapshot() -> Snapshot|null` returns a cached snapshot only; `list_devices() -> Device[]`; `set_refresh_interval({seconds: integer})` accepts 1–10 inclusive. No arbitrary arguments or shell command interface. Frontend polls cached state without overlapping requests. It checks the cache when the window regains focus or the sampling interval changes. Backend sampling is independent of rendering. Failure retains the last sample with its original timestamp and a visible stale or error state.
+Commands: `get_snapshot() -> Snapshot|null` reads the cache, `list_devices() -> Device[]` reads the device registry, and `set_refresh_interval({seconds: integer})` accepts 1–10 inclusive. `list_inventory` and `request_process_end` are specified in [API.md](../API.md). The frontend polls cached state without overlapping requests and checks the cache when the window regains focus or the sampling interval changes. Backend sampling is independent of rendering. Failure retains the last sample with its original timestamp and a visible stale or error state.
 
 ## Architecture and dependency plan
 

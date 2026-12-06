@@ -209,6 +209,8 @@ For the Kali Linux System Health Dashboard, use the brain to preserve durable ch
 
 These are examples of knowledge worth capturing, not claims that these decisions have already been written to the brain. Verify the current brain before relying on them.
 
+UDD implementation milestones and verification evidence are recorded in the [foundation ledger](docs/UDD_2.0_FOUNDATION.md). The [implementation checklist](IMPLEMENTATION_CHECKLIST.md) tracks remaining acceptance work.
+
 ## When the brain tools are unavailable
 
 Do not bypass the contract by manually editing brain files. Explain that the `brain-page` skill/CLI needs to be installed or located, then continue only with work that does not require a brain read/write. Never claim a brain read, write, hook installation, or wiring succeeded unless the CLI reports success.
