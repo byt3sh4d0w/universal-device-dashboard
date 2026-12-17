@@ -1,5 +1,7 @@
 use std::collections::{HashMap, VecDeque};
+#[cfg(target_os = "linux")]
 use std::fs;
+#[cfg(target_os = "linux")]
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
