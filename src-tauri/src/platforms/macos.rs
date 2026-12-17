@@ -45,7 +45,7 @@ impl CpuSampler {
                 None,
             );
         }
-        let per_core_percent: Vec<f64> = cpus.iter().map(|c| f64::from(c.cpu_usage())).collect();
+        let per_core_percent: Vec<f64> = cpus.iter().map(|c| f64::from(c.usage())).collect();
         let usage_percent = f64::from(system.global_cpu_usage());
         let logical_cores = per_core_percent.len();
         if !self.warmed {
