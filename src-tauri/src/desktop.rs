@@ -67,6 +67,14 @@ async fn open_process_location(pid: u32, start_time: u64) -> Result<(), String> 
 }
 
 #[tauri::command]
+async fn get_process_pss(pids: Vec<u32>) -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(move || crate::process_control::read_process_pss(&pids))
+        .await
+        .ok()
+        .flatten()
+}
+
+#[tauri::command]
 async fn get_process_icons(keys: Vec<String>) -> HashMap<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let Ok(mut cache) = crate::icons::shared_icon_cache().lock() else {
@@ -267,6 +275,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             request_process_end,
             execute_process_action,
             open_process_location,
+            get_process_pss,
             get_process_icons,
             list_startup_entries,
             set_startup_enabled,

@@ -139,15 +139,15 @@ pub fn execute_action(
                 message: format!("Updated process {pid} priority"),
             })
         }
-        ProcessActionKind::EndTree => {
+        ProcessActionKind::EndTree | ProcessActionKind::EndApplication => {
             drop(process);
-            let targets = collect_windows_tree(pid, false);
-            terminate_windows_targets(&targets, "process tree")
-        }
-        ProcessActionKind::EndApplication => {
-            drop(process);
-            let targets = collect_windows_tree(pid, true);
-            terminate_windows_targets(&targets, "application group")
+            let targets = collect_windows_tree(pid);
+            let label = if action == ProcessActionKind::EndTree {
+                "process tree"
+            } else {
+                "application tree"
+            };
+            terminate_windows_targets(&targets, label)
         }
         ProcessActionKind::Suspend | ProcessActionKind::Resume => {
             Err("Process suspend/resume is not supported on Windows without undocumented APIs")
@@ -206,24 +206,22 @@ fn post_wm_close_to_pid(target_pid: u32) -> bool {
     ctx.posted
 }
 
-fn collect_windows_tree(root_pid: u32, include_same_image: bool) -> Vec<(u32, u64)> {
+pub fn read_process_pss(_pids: &[u32]) -> Option<u64> {
+    None
+}
+
+fn collect_windows_tree(root_pid: u32) -> Vec<(u32, u64)> {
     let Ok(mut sys) = System::new() else {
         return vec![(root_pid, 0)];
     };
-    sys.refresh_processes_specifics(
-        ProcessesToUpdate::All,
-        true,
-        ProcessRefreshKind::nothing().with_exe(sysinfo::UpdateKind::OnlyIfNotSet),
-    );
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     let mut children: HashMap<u32, Vec<(u32, u64)>> = HashMap::new();
-    let mut root_exe = None;
     let mut root_start = 0;
     for proc_entry in sys.processes().values() {
         let p = proc_entry.pid().as_u32();
         let st = proc_entry.start_time();
         if p == root_pid {
             root_start = st;
-            root_exe = proc_entry.exe().map(|e| e.to_path_buf());
         }
         if let Some(ppid) = proc_entry.parent().map(|pp| pp.as_u32()) {
             children.entry(ppid).or_default().push((p, st));
@@ -245,15 +243,6 @@ fn collect_windows_tree(root_pid: u32, include_same_image: bool) -> Vec<(u32, u6
         }
     }
     ordered.reverse();
-    if include_same_image && let Some(ref exe) = root_exe {
-        for proc_entry in sys.processes().values() {
-            let p = proc_entry.pid().as_u32();
-            if !seen.contains(&p) && proc_entry.exe() == Some(exe.as_path()) {
-                seen.insert(p);
-                ordered.push((p, proc_entry.start_time()));
-            }
-        }
-    }
     ordered
 }
 

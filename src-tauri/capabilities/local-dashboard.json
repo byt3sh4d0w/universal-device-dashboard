@@ -13,6 +13,7 @@
     "allow-request-process-end",
     "allow-execute-process-action",
     "allow-open-process-location",
+    "allow-get-process-pss",
     "allow-get-process-icons",
     "allow-list-startup-entries",
     "allow-set-startup-enabled",

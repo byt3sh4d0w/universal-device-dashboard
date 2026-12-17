@@ -49,16 +49,19 @@ pub struct ProcessActionReport {
 #[cfg(target_os = "windows")]
 pub use windows::{
     end_process, execute_action, foreground_pid, open_executable_location, process_identity,
+    read_process_pss,
 };
 
 #[cfg(target_os = "linux")]
 pub use linux::{
     end_process, execute_action, foreground_pid, open_executable_location, process_identity,
+    read_process_pss,
 };
 
 #[cfg(target_os = "macos")]
 pub use macos::{
     end_process, execute_action, foreground_pid, open_executable_location, process_identity,
+    read_process_pss,
 };
 
 pub fn capability() -> Capability {
@@ -123,4 +126,9 @@ pub fn execute_action(
 #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
 pub fn open_executable_location(_pid: u32, _start_time: u64) -> Result<(), &'static str> {
     Err("Open executable location is unavailable on this platform")
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+pub fn read_process_pss(_pids: &[u32]) -> Option<u64> {
+    None
 }

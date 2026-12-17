@@ -13,7 +13,7 @@ test('only the main local window receives dashboard commands', () => {
   assert.deepEqual(capability.permissions.toSorted(), [
     'allow-black-box-bookmark', 'allow-black-box-configure', 'allow-black-box-diagnose', 'allow-black-box-read', 'allow-black-box-sessions', 'allow-black-box-status',
     'allow-capture-system-change', 'allow-compare-system-changes', 'allow-control-service', 'allow-create-remote-invitation',
-    'allow-execute-process-action', 'allow-get-process-icons', 'allow-get-snapshot', 'allow-get-snapshot-if-newer',
+    'allow-execute-process-action', 'allow-get-process-icons', 'allow-get-process-pss', 'allow-get-snapshot', 'allow-get-snapshot-if-newer',
     'allow-list-devices', 'allow-list-inventory', 'allow-list-startup-entries', 'allow-list-system-changes',
     'allow-open-process-location', 'allow-remote-sharing', 'allow-request-process-end',
     'allow-revoke-remote-viewer', 'allow-set-performance-mode', 'allow-set-refresh-interval',

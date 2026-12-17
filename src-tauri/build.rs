@@ -15,6 +15,7 @@ fn build_desktop() {
             "request_process_end",
             "execute_process_action",
             "open_process_location",
+            "get_process_pss",
             "get_process_icons",
             "list_startup_entries",
             "set_startup_enabled",

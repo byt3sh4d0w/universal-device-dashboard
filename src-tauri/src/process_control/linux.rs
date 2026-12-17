@@ -325,33 +325,32 @@ fn collect_tree_targets(root_pid: u32, root_ticks: u64) -> Vec<(u32, u64)> {
     ordered
 }
 
-fn collect_app_targets(root: &ProcStat) -> Vec<(u32, u64)> {
-    let self_pid = std::process::id();
-    let root_exe = exe_path_of(root.pid);
-    let mut targets = collect_tree_targets(root.pid, root.starttime_ticks);
-    let mut seen: HashSet<u32> = targets.iter().map(|(p, _)| *p).collect();
-
-    if let Some(ref exe) = root_exe {
-        for stat in scan_proc_stats() {
-            if seen.contains(&stat.pid) || stat.pid <= 2 || stat.pid == self_pid {
-                continue;
-            }
-            let proc_exe = exe_path_of(stat.pid);
-            if proc_exe.as_deref() == Some(exe.as_str())
-                && !is_protected_process(
-                    stat.pid,
-                    Some(stat.ppid),
-                    &stat.name,
-                    proc_exe.as_deref(),
-                    self_pid,
-                )
-            {
-                seen.insert(stat.pid);
-                targets.push((stat.pid, stat.starttime_ticks));
+pub fn read_process_pss(pids: &[u32]) -> Option<u64> {
+    let mut total_bytes: u64 = 0;
+    let mut any_read = false;
+    for &pid in pids.iter().take(64) {
+        if let Ok(raw) = fs::read_to_string(format!("/proc/{pid}/smaps_rollup")) {
+            for line in raw.lines() {
+                if let Some(rest) = line.strip_prefix("Pss:")
+                    && let Some(kb) = rest
+                        .split_whitespace()
+                        .next()
+                        .and_then(|v| v.parse::<u64>().ok())
+                {
+                    total_bytes = total_bytes.saturating_add(kb.saturating_mul(1024));
+                    any_read = true;
+                    break;
+                }
             }
         }
     }
-    targets
+    any_read.then_some(total_bytes)
+}
+
+fn collect_app_targets(root: &ProcStat) -> Vec<(u32, u64)> {
+    // Scope EndApplication to the verified process tree (parent + helper/renderer descendants)
+    // so independent instances sharing an executable or session cgroup are never terminated.
+    collect_tree_targets(root.pid, root.starttime_ticks)
 }
 
 fn signal_group(
@@ -561,5 +560,41 @@ mod tests {
         assert_eq!(report.succeeded, vec![pid]);
         assert!(report.remaining.is_empty());
         let _ = child.wait();
+    }
+
+    #[test]
+    fn end_application_does_not_terminate_unrelated_same_exe_instance() {
+        let mut child1 = Command::new("sleep")
+            .arg("30")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn child1");
+        let mut child2 = Command::new("sleep")
+            .arg("30")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn child2");
+        let pid1 = child1.id();
+        let pid2 = child2.id();
+        let stat1 = read_proc_stat(pid1).expect("read child1 stat");
+
+        let report = execute_action(
+            pid1,
+            stat1.start_unix_secs,
+            ProcessActionKind::EndApplication,
+            None,
+        )
+        .expect("end_application on child1");
+        assert_eq!(report.succeeded, vec![pid1]);
+        assert!(!report.succeeded.contains(&pid2));
+        assert!(child2.try_wait().expect("try_wait child2").is_none());
+
+        let _ = child1.wait();
+        let _ = child2.kill();
+        let _ = child2.wait();
     }
 }

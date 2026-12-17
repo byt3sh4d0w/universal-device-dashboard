@@ -102,7 +102,7 @@ pub fn execute_action(
     action: ProcessActionKind,
     priority: Option<ProcessPriority>,
 ) -> Result<ProcessActionReport, &'static str> {
-    let (actual_start, _name, exe) = verify_eligible(pid, start_time)?;
+    let (actual_start, _name, _exe) = verify_eligible(pid, start_time)?;
     match action {
         ProcessActionKind::GracefulClose => {
             send_signal(pid, actual_start, libc::SIGTERM)?;
@@ -167,13 +167,14 @@ pub fn execute_action(
                 message: format!("Updated process {pid} priority (nice {nice})"),
             })
         }
-        ProcessActionKind::EndTree => {
-            let targets = collect_targets(pid, actual_start, None);
-            signal_group(&targets, libc::SIGTERM, "process tree")
-        }
-        ProcessActionKind::EndApplication => {
-            let targets = collect_targets(pid, actual_start, exe.as_deref());
-            signal_group(&targets, libc::SIGTERM, "application group")
+        ProcessActionKind::EndTree | ProcessActionKind::EndApplication => {
+            let targets = collect_targets(pid, actual_start);
+            let label = if action == ProcessActionKind::EndTree {
+                "process tree"
+            } else {
+                "application tree"
+            };
+            signal_group(&targets, libc::SIGTERM, label)
         }
     }
 }
@@ -195,15 +196,15 @@ pub fn open_executable_location(pid: u32, start_time: u64) -> Result<(), &'stati
         .map_err(|_| "Could not open Finder")
 }
 
-fn collect_targets(root_pid: u32, root_start: u64, match_exe: Option<&str>) -> Vec<(u32, u64)> {
+pub fn read_process_pss(_pids: &[u32]) -> Option<u64> {
+    None
+}
+
+fn collect_targets(root_pid: u32, root_start: u64) -> Vec<(u32, u64)> {
     let Ok(mut sys) = System::new() else {
         return vec![(root_pid, root_start)];
     };
-    sys.refresh_processes_specifics(
-        ProcessesToUpdate::All,
-        true,
-        ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
-    );
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     let mut children: HashMap<u32, Vec<(u32, u64)>> = HashMap::new();
     for p in sys.processes().values() {
         if let Some(ppid) = p.parent().map(|pp| pp.as_u32()) {
@@ -229,15 +230,6 @@ fn collect_targets(root_pid: u32, root_start: u64, match_exe: Option<&str>) -> V
         }
     }
     ordered.reverse();
-    if let Some(exe) = match_exe {
-        for p in sys.processes().values() {
-            let pid = p.pid().as_u32();
-            if !seen.contains(&pid) && p.exe().and_then(|e| e.to_str()) == Some(exe) {
-                seen.insert(pid);
-                ordered.push((pid, p.start_time()));
-            }
-        }
-    }
     ordered
 }
 

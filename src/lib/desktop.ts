@@ -84,6 +84,7 @@ export const desktop = {
     priority?: ProcessPriority,
   ) => invoke<ProcessActionReport>('execute_process_action', { pid, startTime, action, priority }),
   openProcessLocation: (pid: number, startTime: number) => invoke<void>('open_process_location', { pid, startTime }),
+  getProcessPss: (pids: number[]) => invoke<number | null>('get_process_pss', { pids }),
   getProcessIcons: (keys: string[]) => invoke<Record<string, string>>('get_process_icons', { keys }),
   listStartupEntries: () => invoke<StartupEntry[]>('list_startup_entries'),
   setStartupEnabled: (id: string, enabled: boolean) => invoke<StartupEntry>('set_startup_enabled', { id, enabled }),

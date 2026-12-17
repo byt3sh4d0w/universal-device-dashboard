@@ -474,7 +474,7 @@ export function ProcessTable({
                     <button type="button" className="process-sort" onClick={() => sortColumn(key)}>
                       {total != null && <span className="process-total" title={`System-wide ${name} usage`}
                         aria-label={`System-wide ${name} usage ${formatPercent(total)}`}>{formatPercent(total)}</span>}
-                      <span>{name}<SortIcon size={12} aria-hidden="true" /></span>
+                      <span>{key === 'memoryBytes' && viewMode === 'applications' ? 'Memory (RSS sum)' : name}<SortIcon size={12} aria-hidden="true" /></span>
                     </button>
                   </th>
                 );
@@ -594,11 +594,19 @@ export function ProcessTable({
               {executeAction && (
                 <>
                   <button type="button" disabled={ending || target.startTime <= 0}
-                    onClick={() => requestConfirmedAction(target, 'end_tree', 'End process tree', 'Terminates this process and all verified child processes.')}>
+                    onClick={() => {
+                      const affected = processes.filter((p) => p.pid === target.pid || p.ppid === target.pid).slice(0, 5);
+                      const list = affected.map((p) => `${p.name} (${p.pid})`).join(', ');
+                      requestConfirmedAction(target, 'end_tree', 'End process tree', `Terminates verified tree: ${list || target.name}.`);
+                    }}>
                     End process tree…
                   </button>
                   <button type="button" disabled={ending || target.startTime <= 0}
-                    onClick={() => requestConfirmedAction(target, 'end_application', 'End application', 'Terminates all verified processes belonging to this application.')}>
+                    onClick={() => {
+                      const affected = processes.filter((p) => p.pid === target.pid || p.ppid === target.pid).slice(0, 5);
+                      const list = affected.map((p) => `${p.name} (${p.pid})`).join(', ');
+                      requestConfirmedAction(target, 'end_application', 'End application', `Terminates verified application tree/group: ${list || target.name}.`);
+                    }}>
                     End application…
                   </button>
                   <button type="button" disabled={ending || target.startTime <= 0}
@@ -638,6 +646,7 @@ export function ProcessDetail({
   const [confirming, setConfirming] = useState<{ action: ProcessActionKind; label: string; description: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [pssBytes, setPssBytes] = useState<number | null>(null);
   const cancelBtn = useRef<HTMLButtonElement>(null);
   const dismiss = <button className="icon-button" type="button" aria-label="Close process details" onClick={close}><X size={16} aria-hidden="true" /></button>;
 
@@ -648,6 +657,13 @@ export function ProcessDetail({
   useEffect(() => {
     setConfirming(null);
     setFeedback(null);
+    setPssBytes(null);
+    if (!process || typeof desktop.getProcessPss !== 'function') return;
+    let cancelled = false;
+    void desktop.getProcessPss([process.pid]).then((val) => {
+      if (!cancelled) setPssBytes(val);
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, [process?.pid, process?.startTime]);
 
   if (!process) {
@@ -709,7 +725,8 @@ export function ProcessDetail({
         <h4>Live resource usage</h4>
         <dl className="fact-list">
           <div><dt>CPU capacity used</dt><dd>{formatPercent(process.cpuPercent)}</dd></div>
-          <div><dt>Resident / working set</dt><dd>{formatBytes(process.memoryBytes)}</dd></div>
+          <div><dt>Resident (RSS)</dt><dd>{formatBytes(process.memoryBytes)}</dd></div>
+          <div><dt>Proportional (PSS)</dt><dd>{pssBytes != null ? formatBytes(pssBytes) : 'Unavailable'}</dd></div>
           <div><dt>Disk read / write</dt><dd>{process.diskReadBytesPerSec != null ? `${formatRate(process.diskReadBytesPerSec)} / ${formatRate(process.diskWriteBytesPerSec ?? 0)}` : 'Unavailable'}</dd></div>
           <div><dt>GPU / Network</dt><dd>Unavailable per process</dd></div>
         </dl>
@@ -772,11 +789,19 @@ export function ProcessDetail({
                 End process
               </button>
               <button type="button" className="danger" disabled={busy || !intel.terminationPermitted}
-                onClick={() => setConfirming({ action: 'end_tree', label: `End tree (${process.name})`, description: 'Terminate this process and verified children.' })}>
+                onClick={() => {
+                  const affected = allProcesses.filter((p) => p.pid === process.pid || p.ppid === process.pid).slice(0, 5);
+                  const list = affected.map((p) => `${p.name} (${p.pid})`).join(', ');
+                  setConfirming({ action: 'end_tree', label: `End tree (${process.name})`, description: `Terminates verified tree: ${list || process.name}.` });
+                }}>
                 End tree
               </button>
               <button type="button" className="danger" disabled={busy || !intel.terminationPermitted}
-                onClick={() => setConfirming({ action: 'end_application', label: `End app (${process.name})`, description: 'Terminate all verified processes for this application.' })}>
+                onClick={() => {
+                  const affected = allProcesses.filter((p) => p.pid === process.pid || p.ppid === process.pid).slice(0, 5);
+                  const list = affected.map((p) => `${p.name} (${p.pid})`).join(', ');
+                  setConfirming({ action: 'end_application', label: `End app (${process.name})`, description: `Terminates verified application tree/group: ${list || process.name}.` });
+                }}>
                 End app
               </button>
               <button type="button" className="danger" disabled={busy || !intel.terminationPermitted}
