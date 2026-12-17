@@ -260,6 +260,7 @@ fn set_hidden_flag(content: &str, hidden: bool) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(target_os = "linux")]
     use super::*;
 
     #[cfg(target_os = "linux")]

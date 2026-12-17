@@ -72,7 +72,7 @@ fn capability(id: &'static str) -> Capability {
     }
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 fn finish(mut entries: Vec<InventoryEntry>) -> Metric<Vec<InventoryEntry>> {
     let mut ids = std::collections::HashSet::new();
     entries.retain(|entry| ids.insert(entry.id.clone()));

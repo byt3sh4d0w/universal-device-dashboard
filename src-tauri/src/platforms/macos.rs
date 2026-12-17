@@ -1,6 +1,7 @@
 use crate::collectors::InterfaceCounters;
 use crate::core::{Cpu, Memory, Metric, MetricStatus};
-use sysinfo::{CpuRefreshKind, MemoryRefreshKind, Networks, System};
+use std::ffi::OsString;
+use sysinfo::{MemoryRefreshKind, Networks, System};
 
 #[derive(Default)]
 pub(super) struct CpuSampler {
@@ -36,7 +37,7 @@ impl CpuSampler {
                 }
             },
         };
-        system.refresh_cpu_specifics(CpuRefreshKind::nothing().with_cpu_usage());
+        system.refresh_cpu_usage();
         let cpus = system.cpus();
         if cpus.is_empty() {
             return (
@@ -92,22 +93,23 @@ pub(super) fn collect_memory() -> Metric<Memory> {
     })
 }
 
-pub(super) fn collect_network() -> Metric<Vec<InterfaceCounters>> {
+pub(super) fn collect_network() -> Metric<InterfaceCounters> {
     let Ok(networks) = Networks::new_with_refreshed_list() else {
         return Metric::missing(
             MetricStatus::Unavailable,
             "macOS network counters are unavailable",
         );
     };
-    let rows: Vec<InterfaceCounters> = networks
-        .iter()
-        .filter(|(name, _)| *name != "lo0")
-        .map(|(name, data)| InterfaceCounters {
-            name: (*name).to_owned(),
-            received_bytes: data.total_received(),
-            transmitted_bytes: data.total_transmitted(),
-        })
-        .collect();
+    let mut rows = InterfaceCounters::new();
+    for (name, data) in networks.iter() {
+        if name == "lo0" {
+            continue;
+        }
+        rows.insert(
+            (OsString::from(name), Some(data.mac_address().0)),
+            (data.total_received(), data.total_transmitted()),
+        );
+    }
     if rows.is_empty() {
         Metric::missing(
             MetricStatus::Unavailable,
