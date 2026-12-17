@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 const MAX_CACHED_ICONS: usize = 256;
+#[cfg(target_os = "linux")]
 const MAX_ICON_BYTES: usize = 128 * 1024;
 
 #[derive(Default)]

@@ -321,7 +321,7 @@ fn remote_capability() -> Capability {
     Capability::unsupported("remote", "Requires the desktop pairing interface")
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn unsupported<T>() -> Metric<T> {
     Metric::missing(
         crate::core::MetricStatus::Unsupported,
