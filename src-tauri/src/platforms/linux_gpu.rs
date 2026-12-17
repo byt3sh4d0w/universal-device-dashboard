@@ -93,8 +93,10 @@ impl LinuxGpuSampler {
             .and_then(|s| s.parse::<f64>().ok())
             .map(|v| v.clamp(0.0, 100.0));
 
+        let mut engines = Vec::new();
         // Intel i915 exposes RC6 deep-sleep residency (ms) without root.
         // Active GT utilization = 100 * (elapsed_ms - delta_rc6_ms) / elapsed_ms.
+        // Note: RC6 residency is a GT-wide C-state estimate, not per-engine PMU busy ticks.
         if usage_percent.is_none()
             && read_trimmed(&card.join("gt/gt0/rc6_enable")).as_deref() == Some("1")
             && let Some(rc6_ms) = read_trimmed(&card.join("gt/gt0/rc6_residency_ms"))
@@ -106,7 +108,12 @@ impl LinuxGpuSampler {
                     && let Some(idle_ms) = rc6_ms.checked_sub(prev_rc6_ms)
                 {
                     let active_ms = (elapsed_ms - idle_ms as f64).max(0.0);
-                    usage_percent = Some((active_ms / elapsed_ms * 100.0).clamp(0.0, 100.0));
+                    let est = (active_ms / elapsed_ms * 100.0).clamp(0.0, 100.0);
+                    usage_percent = Some(est);
+                    engines.push(GpuEngine {
+                        name: "GT Active (RC6 estimate)".to_owned(),
+                        usage_percent: est,
+                    });
                 }
             }
             self.prev_rc6.insert(id.clone(), (now, rc6_ms));
@@ -117,7 +124,6 @@ impl LinuxGpuSampler {
         let dedicated_used_bytes =
             read_trimmed(&device.join("mem_info_vram_used")).and_then(|s| s.parse::<u64>().ok());
 
-        let mut engines = Vec::new();
         let cur_freq = read_trimmed(&card.join("gt/gt0/rps_act_freq_mhz"))
             .or_else(|| read_trimmed(&card.join("gt_act_freq_mhz")))
             .or_else(|| read_trimmed(&card.join("gt_cur_freq_mhz")))
