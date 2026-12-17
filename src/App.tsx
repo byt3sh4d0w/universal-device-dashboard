@@ -3,7 +3,7 @@ import {
   Info, List, Menu, Monitor, Network, RefreshCw, ServerCog, Settings2,
   Shapes,
 } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { desktop } from './lib/desktop';
 import { formatTime } from './lib/format';
@@ -16,8 +16,6 @@ import type { Resource, ResourceData } from './components/ResourceCards';
 import { CpuDetailPage, GpuDetailPage, MemoryDetailPage } from './components/ComputeDetails';
 import { NetworkAdapterDetails, StorageActivityDetails } from './components/IoDetails';
 import { InventoryPage } from './components/InventoryPage';
-import { BlackBoxPage } from './components/BlackBoxPage';
-import { ChangeDetectivePage } from './components/ChangeDetectivePage';
 import { Settings } from './components/Settings';
 import { MissingMetricStatus, StatusBadge } from './components/Status';
 import {
@@ -25,6 +23,9 @@ import {
   StoragePage, SystemPage,
 } from './components/TelemetryPages';
 import { useTelemetry } from './useTelemetry';
+
+const BlackBoxPage = lazy(() => import('./components/BlackBoxPage').then((m) => ({ default: m.BlackBoxPage })));
+const ChangeDetectivePage = lazy(() => import('./components/ChangeDetectivePage').then((m) => ({ default: m.ChangeDetectivePage })));
 
 const pages = {
   Performance: { icon: ChartNoAxesCombined, description: 'Live CPU, memory, GPU, storage, and network activity.' },
@@ -67,7 +68,10 @@ export function App() {
   const [initialTime] = useState(Date.now);
   const main = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { available, data, devices, deviceError, connectionError, stale, startupDelayed, retry } = useTelemetry(preferences);
+  const { available, data, devices, deviceError, connectionError, stale, startupDelayed, retry } = useTelemetry(
+    preferences,
+    page === 'Processes' || page === 'System',
+  );
   const { snapshot } = data;
   const device = devices?.find((item) => item.id === deviceId) ?? devices?.[0];
   const end = snapshot?.sampledAtMs ?? initialTime;
@@ -75,8 +79,11 @@ export function App() {
   const resourceData: ResourceData = { history, end, snapshot, preferences };
   const processes = metricValue(snapshot?.processes);
   const process = selectedProcess ? processes?.find((item) => processIdentity(item) === selectedProcess) : undefined;
-  const hasPartialMetrics = snapshot && [snapshot.cpu, snapshot.memory, snapshot.disks, snapshot.network, snapshot.processes, snapshot.hardware, snapshot.uptimeSeconds]
-    .some(({ status }) => status !== 'ok');
+  const hasPartialMetrics = snapshot && [
+    snapshot.cpu, snapshot.memory, snapshot.disks, snapshot.network,
+    ...(snapshot.processes.reason === 'Process list omitted on non-process view' ? [] : [snapshot.processes]),
+    snapshot.hardware, snapshot.uptimeSeconds,
+  ].some(({ status }) => status !== 'ok');
   const lastUpdated = snapshot ? formatTime(snapshot.sampledAtMs) : null;
   let notice: Notice | undefined;
 
@@ -127,6 +134,9 @@ export function App() {
 
   async function save(next: Preferences) {
     if (next.refreshSeconds !== preferences.refreshSeconds) await desktop.refresh(next.refreshSeconds);
+    if (next.performanceMode !== preferences.performanceMode && typeof desktop.setPerformanceMode === 'function') {
+      await desktop.setPerformanceMode(next.performanceMode ?? 'live');
+    }
     setPreferences(next);
   }
 
@@ -149,21 +159,38 @@ export function App() {
     });
   }
 
+  const canControl = available && !stale && !connectionError
+    && snapshot?.capabilities.some(({ id, status }) => id === 'process_actions' && status === 'supported');
   const detail = selectedProcess && (
-    <ProcessDetail process={process} available={processes !== null} close={() => setSelectedProcess(null)} />
+    <ProcessDetail
+      process={process}
+      available={processes !== null}
+      allProcesses={processes ?? undefined}
+      close={() => setSelectedProcess(null)}
+      endProcess={canControl ? desktop.requestProcessEnd : undefined}
+      executeAction={canControl && typeof desktop.executeProcessAction === 'function'
+        ? desktop.executeProcessAction : undefined}
+      openLocation={canControl && typeof desktop.openProcessLocation === 'function'
+        ? desktop.openProcessLocation : undefined}
+    />
   );
   const activeMetric = page === 'Performance' && selectedMetric ? performanceDetails[selectedMetric] : null;
   let content: ReactNode;
   switch (page) {
     case 'Processes': {
       const memory = metricValue(snapshot?.memory);
+      const canControl = available && !stale && !connectionError
+        && snapshot?.capabilities.some(({ id, status }) => id === 'process_actions' && status === 'supported');
       content = (
         <div className={`process-page ${detail ? 'process-layout' : ''}`}>
           <ProcessTable metric={snapshot?.processes} selected={selectedProcess} select={setSelectedProcess}
             cpuUsage={metricValue(snapshot?.cpu)?.usagePercent} memoryUsed={memory?.usedBytes}
-            memoryCapacity={memory?.totalBytes} endProcess={available && !stale && !connectionError
-              && snapshot?.capabilities.some(({ id, status }) => id === 'process_actions' && status === 'supported')
-              ? desktop.requestProcessEnd : undefined} />
+            memoryCapacity={memory?.totalBytes}
+            endProcess={canControl ? desktop.requestProcessEnd : undefined}
+            executeAction={canControl && typeof desktop.executeProcessAction === 'function'
+              ? desktop.executeProcessAction : undefined}
+            openLocation={canControl && typeof desktop.openProcessLocation === 'function'
+              ? desktop.openProcessLocation : undefined} />
           {detail}
         </div>
       );
@@ -259,7 +286,9 @@ export function App() {
             </div>
           )}
           <MissingMetricStatus.Provider value={missingMetricStatus}>
-            {content}
+            <Suspense fallback={<p className="note">Loading view…</p>}>
+              {content}
+            </Suspense>
           </MissingMetricStatus.Provider>
         </main>
       </div>

@@ -8,7 +8,7 @@ const QUICK_POLL_MS = 250;
 const COLLECTION_GRACE_MS = 75;
 const STARTUP_DELAY_MS = 12_000;
 
-export function useTelemetry(preferences: Preferences) {
+export function useTelemetry(preferences: Preferences, includeProcesses = true) {
   const [available] = useState(desktop.available);
   const [data, setData] = useState(initialData);
   const [devices, setDevices] = useState<Device[] | null>(null);
@@ -17,14 +17,29 @@ export function useTelemetry(preferences: Preferences) {
   const [startupDelayed, setStartupDelayed] = useState(false);
   const [stale, setStale] = useState(false);
   const activePreferences = useRef(preferences);
+  const includeProcessesRef = useRef(includeProcesses);
+  const lastSequenceRef = useRef<number | null>(null);
   const retrySnapshot = useRef<() => void>(undefined);
   const retryDevices = useRef<() => void>(undefined);
 
   useEffect(() => {
     const intervalChanged = activePreferences.current.refreshSeconds !== preferences.refreshSeconds;
+    const modeChanged = activePreferences.current.performanceMode !== preferences.performanceMode;
     activePreferences.current = preferences;
+    if (modeChanged && typeof desktop.setPerformanceMode === 'function' && !document.hidden) {
+      void desktop.setPerformanceMode(preferences.performanceMode ?? 'live');
+    }
     if (intervalChanged) retrySnapshot.current?.();
   }, [preferences]);
+
+  useEffect(() => {
+    const becameIncluded = !includeProcessesRef.current && includeProcesses;
+    includeProcessesRef.current = includeProcesses;
+    if (becameIncluded) {
+      lastSequenceRef.current = null;
+      retrySnapshot.current?.();
+    }
+  }, [includeProcesses]);
 
   useEffect(() => {
     if (!available) return;
@@ -41,12 +56,15 @@ export function useTelemetry(preferences: Preferences) {
       window.clearTimeout(timer);
       running = true;
       try {
-        const snapshot = await desktop.snapshot();
+        const snapshot = typeof desktop.snapshotIfNewer === 'function'
+          ? await desktop.snapshotIfNewer(lastSequenceRef.current, includeProcessesRef.current)
+          : await desktop.snapshot();
         if (disposed) return;
         consecutiveFailures = 0;
         setConnectionError(false);
         if (snapshot) {
           lastSampleAt = snapshot.sampledAtMs;
+          lastSequenceRef.current = snapshot.sequence;
           const preferences = activePreferences.current;
           setData((current) => acceptSnapshot(current, snapshot, preferences));
         }
@@ -91,15 +109,29 @@ export function useTelemetry(preferences: Preferences) {
       }
     }
 
+    const onVisibility = () => {
+      if (typeof desktop.setPerformanceMode === 'function') {
+        const targetMode = document.hidden
+          ? 'background'
+          : (activePreferences.current.performanceMode ?? 'live');
+        void desktop.setPerformanceMode(targetMode);
+      }
+      if (!document.hidden) {
+        void poll();
+      }
+    };
+
     retrySnapshot.current = poll;
     retryDevices.current = discoverDevices;
     window.addEventListener('focus', poll);
+    document.addEventListener('visibilitychange', onVisibility);
     void poll();
     void discoverDevices();
     return () => {
       disposed = true;
       window.clearTimeout(timer);
       window.removeEventListener('focus', poll);
+      document.removeEventListener('visibilitychange', onVisibility);
       retrySnapshot.current = undefined;
       retryDevices.current = undefined;
     };

@@ -73,7 +73,7 @@ fn snapshot_serializes_the_version_one_wire_shape() {
     #[cfg(target_os = "linux")]
     {
         assert_eq!(status("applications"), "supported");
-        assert_eq!(status("process_actions"), "unsupported");
+        assert_eq!(status("process_actions"), "supported");
         assert!(matches!(
             status("services"),
             "supported" | "unavailable" | "unsupported"

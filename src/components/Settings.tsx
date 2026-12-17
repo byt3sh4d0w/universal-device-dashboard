@@ -73,6 +73,23 @@ export function Settings({ preferences, save, desktopAvailable }: {
         <Panel title="Telemetry" description="Collection and history for this session.">
           {numberField('refreshSeconds', 'seconds', !desktopAvailable)}
           {numberField('historyMinutes', 'minutes')}
+          <label className="setting-row">
+            <span>Performance mode<small>Adaptive CPU &amp; RAM budget</small></span>
+            <select
+              disabled={!desktopAvailable || saving}
+              value={draft.performanceMode ?? 'live'}
+              onChange={(event) => {
+                const performanceMode = event.currentTarget.value as Preferences['performanceMode'];
+                setDraft((current) => ({ ...current, performanceMode }));
+                setStatus(null);
+              }}
+            >
+              <option value="live">Live (fast updates)</option>
+              <option value="balanced">Balanced (adaptive)</option>
+              <option value="ultra_light">Ultra-light (essential)</option>
+              <option value="background">Background (minimal)</option>
+            </select>
+          </label>
           <p className="note">Charts keep up to 300 samples in memory.</p>
         </Panel>
         <Panel title="Alert thresholds" description="Record crossings for CPU and physical memory usage.">
