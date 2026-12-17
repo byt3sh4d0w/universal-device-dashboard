@@ -93,6 +93,43 @@ jobs:
             runner: macos-latest
             target: x86_64-apple-darwin
 
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+          components: rustfmt, clippy
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies & build
+        run: |
+          npm ci
+          npm test
+          npm run build
+          node tests/security-config.test.mjs
+
+      - name: Rust fmt, clippy, and core tests
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml --locked
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --features remote-pairing --test remote_transport
+
+      - name: Desktop feature check
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --features desktop
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
