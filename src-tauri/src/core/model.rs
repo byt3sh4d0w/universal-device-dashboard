@@ -158,6 +158,24 @@ pub struct Network {
     pub transmit_bytes_per_second: Option<f64>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PerformanceMode {
+    #[default]
+    Live,
+    Balanced,
+    UltraLight,
+    Background,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelfStats {
+    pub rss_bytes: u64,
+    pub cpu_percent: Option<f64>,
+    pub thread_count: Option<u32>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Process {
@@ -167,6 +185,24 @@ pub struct Process {
     pub cpu_percent: Option<f64>,
     pub memory_bytes: Option<u64>,
     pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ppid: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exe_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thread_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disk_read_bytes_per_sec: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disk_write_bytes_per_sec: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_foreground: Option<bool>,
+    #[serde(default)]
+    pub is_protected: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -263,5 +299,9 @@ pub struct Snapshot {
     pub memory_details: Option<MemoryDetails>,
     pub storage_activity: Option<Vec<StorageActivity>>,
     pub network_details: Option<Vec<NetworkDetails>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_watts: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub self_stats: Option<SelfStats>,
     pub capabilities: Vec<Capability>,
 }

@@ -1,7 +1,7 @@
-use super::{Device, Snapshot};
+use super::{Device, PerformanceMode, Snapshot};
 use crate::platforms::{Collector, discover_local_device};
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -12,6 +12,7 @@ struct WorkerState {
     device: OnceLock<Device>,
     latest: Mutex<Option<CachedSample>>,
     interval_seconds: AtomicU64,
+    mode: AtomicU8,
     stopping: AtomicBool,
 }
 
@@ -31,6 +32,7 @@ impl SamplingWorker {
             device: OnceLock::new(),
             latest: Mutex::new(None),
             interval_seconds: AtomicU64::new(DEFAULT_INTERVAL_SECONDS),
+            mode: AtomicU8::new(PerformanceMode::Live as u8),
             stopping: AtomicBool::new(false),
         });
         let worker_state = Arc::clone(&state);
@@ -57,6 +59,19 @@ impl SamplingWorker {
         let latest = self.state.latest.lock().ok()?;
         let entry = latest.as_ref()?;
         (entry.snapshot.sequence == sequence).then_some(entry.collection_duration)
+    }
+
+    pub fn set_performance_mode(&self, mode: PerformanceMode) {
+        self.state.mode.store(mode as u8, Ordering::Release);
+        if let Ok(thread) = self.thread.lock()
+            && let Some(thread) = thread.as_ref()
+        {
+            thread.thread().unpark();
+        }
+    }
+
+    pub fn performance_mode(&self) -> PerformanceMode {
+        decode_mode(self.state.mode.load(Ordering::Acquire))
     }
 
     pub fn set_refresh_interval(&self, seconds: u64) -> Result<(), &'static str> {
@@ -108,7 +123,15 @@ fn sample_until_stopped(state: &WorkerState) {
             sequence += 1;
         }
         while !state.stopping.load(Ordering::Acquire) {
-            let cadence = Duration::from_secs(state.interval_seconds.load(Ordering::Acquire));
+            let mode = decode_mode(state.mode.load(Ordering::Acquire));
+            let base = state.interval_seconds.load(Ordering::Acquire);
+            let effective = match mode {
+                PerformanceMode::Live => base,
+                PerformanceMode::Balanced => base.max(2),
+                PerformanceMode::UltraLight => base.max(3),
+                PerformanceMode::Background => base.max(5),
+            };
+            let cadence = Duration::from_secs(effective);
             match cadence.checked_sub(started.elapsed()) {
                 Some(remaining) if !remaining.is_zero() => thread::park_timeout(remaining),
                 _ => break,
@@ -128,8 +151,10 @@ fn collect_once(
     let Some(sampled_at_ms) = sampled_at_ms else {
         return false;
     };
+    let mode = decode_mode(state.mode.load(Ordering::Acquire));
     let started = Instant::now();
-    let snapshot = Arc::new(collector.sample(device.clone(), sequence, sampled_at_ms));
+    let snapshot =
+        Arc::new(collector.sample_with_mode(device.clone(), sequence, sampled_at_ms, mode));
     let collection_duration = started.elapsed();
     if state.stopping.load(Ordering::Acquire) {
         return false;
@@ -159,6 +184,15 @@ fn unix_time_ms() -> Option<u64> {
         .as_millis()
         .try_into()
         .ok()
+}
+
+fn decode_mode(raw: u8) -> PerformanceMode {
+    match raw {
+        1 => PerformanceMode::Balanced,
+        2 => PerformanceMode::UltraLight,
+        3 => PerformanceMode::Background,
+        _ => PerformanceMode::Live,
+    }
 }
 
 #[cfg(test)]

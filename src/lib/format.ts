@@ -17,7 +17,9 @@ export function formatRate(value: number | null | undefined) {
 }
 
 export function formatPercent(value: number | null | undefined) {
-  return value == null ? '—' : `${decimal.format(value)}%`;
+  if (value == null) return '—';
+  if (value > 0 && value < 0.1) return '<0.1%';
+  return `${decimal.format(value)}%`;
 }
 
 export function formatTime(value: number) {

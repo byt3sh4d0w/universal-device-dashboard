@@ -4,7 +4,22 @@
   "description": "Local dashboard access to telemetry, on-demand inventory and user-confirmed process termination.",
   "local": true,
   "windows": ["main"],
-  "permissions": ["allow-get-snapshot", "allow-list-devices", "allow-list-inventory", "allow-request-process-end", "allow-set-refresh-interval", "allow-remote-sharing", "allow-start-remote-sharing", "allow-stop-remote-sharing", "allow-revoke-remote-viewer", "allow-create-remote-invitation",
+  "permissions": [
+    "allow-get-snapshot",
+    "allow-get-snapshot-if-newer",
+    "allow-set-performance-mode",
+    "allow-list-devices",
+    "allow-list-inventory",
+    "allow-request-process-end",
+    "allow-execute-process-action",
+    "allow-open-process-location",
+    "allow-get-process-pss",
+    "allow-get-process-icons",
+    "allow-list-startup-entries",
+    "allow-set-startup-enabled",
+    "allow-control-service",
+    "allow-set-refresh-interval",
+    "allow-remote-sharing", "allow-start-remote-sharing", "allow-stop-remote-sharing", "allow-revoke-remote-viewer", "allow-create-remote-invitation",
     "allow-black-box-status", "allow-black-box-configure", "allow-black-box-sessions", "allow-black-box-read", "allow-black-box-bookmark", "allow-black-box-diagnose",
     "allow-capture-system-change", "allow-list-system-changes", "allow-compare-system-changes"]
 }

@@ -1,0 +1,158 @@
+name: Release Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.4.0-rc.1)"
+        required: true
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-linux:
+    name: Linux x86_64 Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tauri Linux deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
+            libfuse2 file
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci && npm run build
+      - name: Build AppImage and DEB
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npm run tauri -- build --bundles appimage,deb
+      - name: Stage Linux artifacts
+        run: |
+          VER="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then VER="${{ inputs.tag }}"; fi
+          mkdir -p artifacts
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "artifacts/Universal-Device-Dashboard-${VER}-linux-x86_64.AppImage"
+          cp src-tauri/target/release/bundle/deb/*.deb "artifacts/Universal-Device-Dashboard-${VER}-linux-x86_64.deb"
+          ls -lh artifacts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Windows x86_64 Packages
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci && npm run build
+      - name: Build NSIS and MSI
+        run: npm run tauri -- build --bundles nsis,msi
+      - name: Stage Windows artifacts
+        shell: bash
+        run: |
+          VER="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then VER="${{ inputs.tag }}"; fi
+          mkdir -p artifacts
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "artifacts/Universal-Device-Dashboard-${VER}-windows-x86_64-setup.exe"
+          cp src-tauri/target/release/bundle/msi/*.msi "artifacts/Universal-Device-Dashboard-${VER}-windows-x86_64.msi"
+          ls -lh artifacts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-macos:
+    name: macOS ${{ matrix.label }} Package
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - label: ARM64
+            arch: arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+          - label: Intel
+            arch: x86_64
+            runner: macos-latest
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci && npm run build
+      - name: Build DMG
+        run: npm run tauri -- build --target ${{ matrix.target }} --bundles dmg
+      - name: Stage macOS artifact
+        run: |
+          VER="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then VER="${{ inputs.tag }}"; fi
+          mkdir -p artifacts
+          cp src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg "artifacts/Universal-Device-Dashboard-${VER}-macos-${{ matrix.arch }}.dmg"
+          ls -lh artifacts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  checksums:
+    name: Generate SHA256SUMS
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+      - run: |
+          cd dist-artifacts
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: dist-artifacts/*
+          if-no-files-found: error

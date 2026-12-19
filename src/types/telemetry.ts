@@ -59,6 +59,14 @@ export interface Network {
   transmitBytesPerSecond: number | null;
 }
 
+export type PerformanceMode = 'live' | 'balanced' | 'ultra_light' | 'background';
+
+export interface SelfStats {
+  rssBytes: number;
+  cpuPercent: number | null;
+  threadCount: number | null;
+}
+
 export interface Process {
   pid: number;
   startTime: number;
@@ -66,6 +74,15 @@ export interface Process {
   cpuPercent: number | null;
   memoryBytes: number | null;
   status: string;
+  ppid?: number | null;
+  exePath?: string | null;
+  user?: string | null;
+  threadCount?: number | null;
+  diskReadBytesPerSec?: number | null;
+  diskWriteBytesPerSec?: number | null;
+  iconKey?: string | null;
+  isForeground?: boolean | null;
+  isProtected?: boolean;
 }
 
 export interface Hardware {
@@ -169,5 +186,7 @@ export interface Snapshot {
   memoryDetails?: MemoryDetails | null;
   storageActivity?: StorageActivity[] | null;
   networkDetails?: NetworkDetails[] | null;
+  powerWatts?: number | null;
+  selfStats?: SelfStats | null;
   capabilities: Capability[];
 }

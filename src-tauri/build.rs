@@ -8,9 +8,18 @@ fn build_desktop() {
     let mut attributes =
         tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
             "get_snapshot",
+            "get_snapshot_if_newer",
+            "set_performance_mode",
             "list_devices",
             "list_inventory",
             "request_process_end",
+            "execute_process_action",
+            "open_process_location",
+            "get_process_pss",
+            "get_process_icons",
+            "list_startup_entries",
+            "set_startup_enabled",
+            "control_service",
             "set_refresh_interval",
             "remote_sharing",
             "start_remote_sharing",

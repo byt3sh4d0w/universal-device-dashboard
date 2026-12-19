@@ -58,12 +58,15 @@ function resourceReading(resource: Resource, snapshot: Snapshot | null): {
     case 'gpu': {
       const gpu = busiestGpu(snapshot);
       const total = gpu?.dedicatedTotalBytes;
+      const isRc6Est = gpu?.engines?.some((e) => e.name.includes('RC6 estimate')) ?? false;
+      const pct = formatPercent(gpu?.usagePercent);
       return {
         metric: snapshot?.gpu,
-        value: formatPercent(gpu?.usagePercent),
+        value: isRc6Est && gpu?.usagePercent != null ? `${pct} (est.)` : pct,
         hasValue: gpu?.usagePercent != null,
         description: gpu ? <>
           <span className="resource-model">{gpu.name}</span>
+          {isRc6Est && <span className="resource-stat">RC6 C-state activity estimate</span>}
           {total != null && <span className="resource-stat">{gpu.dedicatedUsedBytes == null ? '' : `${formatBytes(gpu.dedicatedUsedBytes)} / `}{formatBytes(total)} dedicated</span>}
           {gpu.sharedUsedBytes != null && <span className="resource-stat">{formatBytes(gpu.sharedUsedBytes)} shared in use</span>}
         </> : 'Graphics utilization',

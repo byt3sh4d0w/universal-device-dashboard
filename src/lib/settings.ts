@@ -1,9 +1,12 @@
+import type { PerformanceMode } from '../types/telemetry';
+
 export interface Preferences {
   refreshSeconds: number;
   historyMinutes: number;
   cpuThreshold: number;
   memoryThreshold: number;
   theme: 'dark' | 'light';
+  performanceMode?: PerformanceMode;
 }
 
 export const preferenceBounds = {
@@ -21,6 +24,7 @@ export const defaultPreferences: Preferences = {
   cpuThreshold: 90,
   memoryThreshold: 90,
   theme: 'dark',
+  performanceMode: 'live',
 };
 
 export function validPreference(key: NumericPreference, value: number) {
