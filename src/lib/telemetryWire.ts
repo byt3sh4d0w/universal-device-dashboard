@@ -45,6 +45,9 @@ const network = list(fields({
 }));
 const processes = list(fields({
   pid: number, startTime: number, name: string, cpuPercent: numeric, memoryBytes: numeric, status: string,
+  ppid: optional(numeric), exePath: optional(text), user: optional(text), threadCount: optional(numeric),
+  diskReadBytesPerSec: optional(numeric), diskWriteBytesPerSec: optional(numeric),
+  iconKey: optional(text), isForeground: optional(nullable(boolean)), isProtected: optional(boolean),
 }));
 const gpu = list(fields({
   id: string, name: string, usagePercent: numeric, dedicatedTotalBytes: numeric, dedicatedUsedBytes: numeric,
@@ -98,6 +101,10 @@ const snapshot = fields({
   gpu: metric(gpu), capabilities,
   cpuDetails: optional(nullable(cpuDetails)), memoryDetails: optional(nullable(memoryDetails)),
   storageActivity: optional(nullable(storageActivity)), networkDetails: optional(nullable(networkDetails)),
+  powerWatts: optional(numeric),
+  selfStats: optional(nullable(fields({
+    rssBytes: number, cpuPercent: numeric, threadCount: numeric,
+  }))),
 } satisfies Record<keyof Snapshot, Check>);
 
 function isSnapshot(value: unknown): value is Snapshot {

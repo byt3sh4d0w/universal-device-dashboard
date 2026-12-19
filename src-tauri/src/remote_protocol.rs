@@ -320,6 +320,15 @@ mod tests {
                 cpu_percent: Some(0.0),
                 memory_bytes: Some(20),
                 status: "running".into(),
+                ppid: None,
+                exe_path: None,
+                user: None,
+                thread_count: None,
+                disk_read_bytes_per_sec: None,
+                disk_write_bytes_per_sec: None,
+                icon_key: None,
+                is_foreground: None,
+                is_protected: false,
             }]),
             uptime_seconds: Metric::ok(0),
             hardware: Metric::missing(MetricStatus::Unavailable, "private hardware reason"),
@@ -332,6 +341,8 @@ mod tests {
                 ipv4: vec!["192.0.2.123".into()],
                 ..NetworkDetails::default()
             }]),
+            power_watts: None,
+            self_stats: None,
             capabilities: Vec::new(),
         }
     }

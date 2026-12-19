@@ -1,19 +1,23 @@
-#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
 use crate::core::MetricStatus;
 use crate::core::{Capability, Metric};
 use serde::Serialize;
 
 #[cfg(any(target_os = "linux", all(test, target_os = "windows")))]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
 #[cfg(target_os = "linux")]
 use linux as platform;
+#[cfg(target_os = "macos")]
+use macos as platform;
 #[cfg(target_os = "windows")]
 use windows as platform;
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 const MAX_ENTRIES: usize = 4096;
 
 #[derive(Debug, Serialize)]
@@ -26,9 +30,9 @@ pub struct InventoryEntry {
 }
 
 pub fn services() -> Metric<Vec<InventoryEntry>> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
     return platform::services();
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
     Metric::missing(
         MetricStatus::Unsupported,
         "Service inventory is unsupported on this platform",
@@ -36,9 +40,9 @@ pub fn services() -> Metric<Vec<InventoryEntry>> {
 }
 
 pub fn applications() -> Metric<Vec<InventoryEntry>> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
     return platform::applications();
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
     Metric::missing(
         MetricStatus::Unsupported,
         "Application inventory is unsupported on this platform",
@@ -57,14 +61,18 @@ pub fn applications_capability() -> Capability {
 }
 
 fn capability(id: &'static str) -> Capability {
-    if cfg!(any(target_os = "windows", target_os = "linux")) {
+    if cfg!(any(
+        target_os = "windows",
+        target_os = "linux",
+        target_os = "macos"
+    )) {
         Capability::from_metric(id, &Metric::ok(()))
     } else {
         Capability::unsupported(id, "Inventory is unsupported on this platform")
     }
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 fn finish(mut entries: Vec<InventoryEntry>) -> Metric<Vec<InventoryEntry>> {
     let mut ids = std::collections::HashSet::new();
     entries.retain(|entry| ids.insert(entry.id.clone()));

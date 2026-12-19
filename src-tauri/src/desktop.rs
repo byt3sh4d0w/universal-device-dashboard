@@ -1,6 +1,9 @@
-use crate::core::{Device, Metric, MetricStatus, SamplingWorker, Snapshot};
+use crate::core::{Device, Metric, MetricStatus, PerformanceMode, SamplingWorker, Snapshot};
 use crate::inventory::{self, InventoryEntry};
 use crate::pairing::{PairingService, PairingSession};
+use crate::process_control::{ProcessActionKind, ProcessActionReport, ProcessPriority};
+use crate::startup_services::{ServiceAction, StartupEntry};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
@@ -11,6 +14,101 @@ mod process_confirmation;
 #[tauri::command]
 fn get_snapshot(worker: tauri::State<'_, Arc<SamplingWorker>>) -> Option<Arc<Snapshot>> {
     worker.read_snapshot()
+}
+
+#[tauri::command]
+fn get_snapshot_if_newer(
+    last_sequence: Option<u64>,
+    include_processes: bool,
+    worker: tauri::State<'_, Arc<SamplingWorker>>,
+) -> Option<Arc<Snapshot>> {
+    let snapshot = worker.read_snapshot()?;
+    if last_sequence == Some(snapshot.sequence) {
+        return None;
+    }
+    if include_processes {
+        return Some(snapshot);
+    }
+    let mut compact = (*snapshot).clone();
+    compact.processes = Metric::missing(
+        MetricStatus::Unavailable,
+        "Process list omitted on non-process view",
+    );
+    Some(Arc::new(compact))
+}
+
+#[tauri::command]
+fn set_performance_mode(mode: PerformanceMode, worker: tauri::State<'_, Arc<SamplingWorker>>) {
+    worker.set_performance_mode(mode);
+}
+
+#[tauri::command]
+async fn execute_process_action(
+    pid: u32,
+    start_time: u64,
+    action: ProcessActionKind,
+    priority: Option<ProcessPriority>,
+) -> Result<ProcessActionReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::process_control::execute_action(pid, start_time, action, priority)
+            .map_err(str::to_owned)
+    })
+    .await
+    .map_err(|_| "Process action failed".to_owned())?
+}
+
+#[tauri::command]
+async fn open_process_location(pid: u32, start_time: u64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::process_control::open_executable_location(pid, start_time).map_err(str::to_owned)
+    })
+    .await
+    .map_err(|_| "Could not open executable location".to_owned())?
+}
+
+#[tauri::command]
+async fn get_process_pss(pids: Vec<u32>) -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(move || crate::process_control::read_process_pss(&pids))
+        .await
+        .ok()
+        .flatten()
+}
+
+#[tauri::command]
+async fn get_process_icons(keys: Vec<String>) -> HashMap<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(mut cache) = crate::icons::shared_icon_cache().lock() else {
+            return HashMap::new();
+        };
+        cache.get_or_resolve(&keys)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
+async fn list_startup_entries() -> Result<Vec<StartupEntry>, String> {
+    tauri::async_runtime::spawn_blocking(crate::startup_services::list_startup_entries)
+        .await
+        .map_err(|_| "Could not list startup entries".to_owned())?
+}
+
+#[tauri::command]
+async fn set_startup_enabled(id: String, enabled: bool) -> Result<StartupEntry, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::startup_services::set_startup_enabled(&id, enabled)
+    })
+    .await
+    .map_err(|_| "Could not update startup entry".to_owned())?
+}
+
+#[tauri::command]
+async fn control_service(unit_name: String, action: ServiceAction) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::startup_services::control_service(&unit_name, action)
+    })
+    .await
+    .map_err(|_| "Service action failed".to_owned())?
 }
 
 #[tauri::command]
@@ -170,9 +268,18 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
+            get_snapshot_if_newer,
+            set_performance_mode,
             list_devices,
             list_inventory,
             request_process_end,
+            execute_process_action,
+            open_process_location,
+            get_process_pss,
+            get_process_icons,
+            list_startup_entries,
+            set_startup_enabled,
+            control_service,
             set_refresh_interval,
             remote_sharing,
             start_remote_sharing,

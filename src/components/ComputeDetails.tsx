@@ -100,7 +100,9 @@ export function GpuDetailPage({ data }: { data: ResourceData }) {
     </div>
     <div className="detail-grid detail-pairs">
       <StatPanel title={gpu.name} items={[
-        ['Utilization', formatPercent(gpu.usagePercent)], ['Temperature', quantity(gpu.temperatureCelsius, ' °C')],
+        ['Utilization', gpu.engines?.some((e) => e.name.includes('RC6 estimate')) && gpu.usagePercent != null
+          ? `${formatPercent(gpu.usagePercent)} (RC6 estimate)` : formatPercent(gpu.usagePercent)],
+        ['Temperature', quantity(gpu.temperatureCelsius, ' °C')],
         ['Dedicated memory used / capacity', bytePair(gpu.dedicatedUsedBytes, gpu.dedicatedTotalBytes)],
         ['Shared memory used / limit', bytePair(gpu.sharedUsedBytes, gpu.sharedTotalBytes)],
       ]} />
