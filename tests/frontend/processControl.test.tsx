@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/App';
 import { ProcessTable } from '../../src/components/ProcessTable';
 import { buildProcessTree, exportProcessesCsv, groupApplications } from '../../src/lib/processes';
 import type { Process } from '../../src/types/telemetry';
@@ -8,6 +9,44 @@ import { makeProcess, ok } from './fixtures';
 afterEach(() => cleanup());
 
 describe('Process Control Center', () => {
+  it('places search and action controls in the Processes page header without duplicating them in the panel', () => {
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Processes' }));
+
+    const header = container.querySelector('.page-heading.process-page-heading');
+    const panel = container.querySelector('.process-panel');
+    expect(header).not.toBeNull();
+    expect(panel).not.toBeNull();
+
+    const searchInputs = screen.getAllByRole('searchbox', { name: 'Search processes' });
+    expect(searchInputs).toHaveLength(1);
+    expect(header!.contains(searchInputs[0])).toBe(true);
+    expect(panel!.contains(searchInputs[0])).toBe(false);
+
+    for (const label of ['Processes', 'Applications', 'Tree', 'FG only', 'CSV', 'Columns']) {
+      const btn = within(header as HTMLElement).getByRole('button', { name: label });
+      expect(btn).toBeDefined();
+      expect(within(panel as HTMLElement).queryByRole('button', { name: label })).toBeNull();
+    }
+
+    const freshness = container.querySelector('.freshness');
+    expect(freshness).not.toBeNull();
+    expect(header!.contains(freshness)).toBe(true);
+  });
+
+  it('uses gear fallback for kernel workers and shows a separate protection shield badge', () => {
+    const procs: Process[] = [
+      { ...makeProcess({ pid: 2, name: 'kthreadd', startTime: 1, memoryBytes: null }), ppid: 0, isProtected: true },
+    ];
+    const { container } = render(
+      <ProcessTable metric={ok(procs)} selected={null} select={vi.fn()} externalHeader />,
+    );
+    expect(container.querySelector('.process-toolbar')).toBeNull();
+    expect(container.querySelector('.process-header-controls')).toBeNull();
+    expect(container.querySelector('.process-icon svg.lucide-cog')).not.toBeNull();
+    expect(container.querySelector('.process-protected-badge svg.lucide-shield')).not.toBeNull();
+  });
+
   it('groups applications, builds process tree, and exports CSV', () => {
     const procs: Process[] = [
       { ...makeProcess({ pid: 100, name: 'firefox', cpuPercent: 12, memoryBytes: 512_000_000 }), ppid: 1, iconKey: 'firefox', isForeground: true },

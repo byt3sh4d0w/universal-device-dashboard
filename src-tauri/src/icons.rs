@@ -130,19 +130,26 @@ fn parse_desktop_icon(path: &Path, content: &str) -> Option<(Vec<String>, String
                 app_name = Some(val.trim().to_ascii_lowercase());
             }
         } else if let Some(val) = line.strip_prefix("Exec=") {
-            let first = val
-                .split_whitespace()
+            let mut parts = val.split_whitespace();
+            let first = parts
                 .next()
                 .map(|s| s.trim_matches('"'))
                 .and_then(|s| Path::new(s).file_stem())
                 .and_then(|s| s.to_str())
                 .map(str::to_ascii_lowercase);
-            if let Some(bin) = first
-                && !bin.is_empty()
-                && bin != "env"
-                && bin != "flatpak"
-            {
-                exec_bin = Some(bin);
+            if let Some(bin) = first {
+                if bin == "flatpak" {
+                    // Extract app ID from `flatpak run [--flags] <app.id>`
+                    let app_id = parts
+                        .skip_while(|p| *p != "run")
+                        .skip(1)
+                        .find(|p| !p.starts_with('-') && p.contains('.'));
+                    if let Some(id) = app_id {
+                        exec_bin = Some(id.to_ascii_lowercase());
+                    }
+                } else if !bin.is_empty() && bin != "env" {
+                    exec_bin = Some(bin);
+                }
             }
         } else if let Some(val) = line.strip_prefix("StartupWMClass=") {
             let v = val.trim().to_ascii_lowercase();
@@ -195,6 +202,7 @@ fn find_icon_file(icon_name: &str) -> Option<PathBuf> {
         let home = PathBuf::from(home);
         for size in ["48x48", "64x64", "32x32", "scalable"] {
             search_dirs.push(home.join(format!(".local/share/icons/hicolor/{size}/apps")));
+            search_dirs.push(home.join(format!(".local/share/icons/Papirus/{size}/apps")));
             search_dirs.push(home.join(format!(
                 ".local/share/flatpak/exports/share/icons/hicolor/{size}/apps"
             )));
@@ -207,6 +215,7 @@ fn find_icon_file(icon_name: &str) -> Option<PathBuf> {
         "/usr/share/icons/Adwaita",
         "/usr/share/icons/breeze",
         "/var/lib/flatpak/exports/share/icons/hicolor",
+        "/var/lib/snapd/desktop/icons/hicolor",
     ] {
         for size in ["48x48", "64x64", "32x32", "128x128", "256x256", "scalable"] {
             search_dirs.push(PathBuf::from(base).join(size).join("apps"));
@@ -294,5 +303,16 @@ mod tests {
             .collect();
         let _ = cache.get_or_resolve(&keys);
         assert!(cache.entries.len() <= MAX_CACHED_ICONS);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn parses_flatpak_exec_app_id_for_desktop_icon() {
+        let desktop = "[Desktop Entry]\nName=Sample App\nExec=flatpak run --branch=stable org.example.SampleApp\nIcon=org.example.SampleApp\n";
+        let (keys, icon) =
+            parse_desktop_icon(Path::new("/tmp/org.example.SampleApp.desktop"), desktop).unwrap();
+        assert_eq!(icon, "org.example.SampleApp");
+        assert!(keys.contains(&"org.example.sampleapp".to_owned()));
+        assert!(keys.contains(&"sample app".to_owned()));
     }
 }

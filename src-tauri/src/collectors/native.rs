@@ -251,7 +251,7 @@ impl ProcessSampler {
                 process.status().to_string()
             };
             let ppid = process.parent().map(|p| p.as_u32());
-            let name = process.name().to_string_lossy().into_owned();
+            let raw_name = process.name().to_string_lossy().into_owned();
 
             let meta = if let Some(cached) = self.meta_cache.remove(&identity) {
                 cached
@@ -260,9 +260,9 @@ impl ProcessSampler {
                     .exe()
                     .map(|p| p.to_string_lossy().into_owned())
                     .filter(|s| !s.is_empty());
-                let icon_key = derive_icon_key(&name, exe_path.as_deref());
+                let icon_key = derive_icon_key(&raw_name, exe_path.as_deref());
                 let is_protected =
-                    is_protected_process(pid, ppid, &name, exe_path.as_deref(), self_pid);
+                    is_protected_process(pid, ppid, &raw_name, exe_path.as_deref(), self_pid);
                 #[cfg(target_os = "linux")]
                 let user = process.user_id().map(|uid| {
                     let raw_uid = **uid;
@@ -318,6 +318,7 @@ impl ProcessSampler {
             }
 
             let exe_path = meta.exe_path.clone();
+            let name = full_process_name(&raw_name, exe_path.as_deref());
             let user = meta.user.clone();
             let icon_key = meta.icon_key.clone();
             let is_protected = meta.is_protected;
@@ -440,6 +441,25 @@ pub(crate) fn is_protected_process(
     }
 }
 
+/// Linux `/proc/<pid>/comm` truncates process names to 15 bytes.
+/// When the executable file name extends the truncated comm name, prefer the full name.
+fn full_process_name(raw_name: &str, exe_path: Option<&str>) -> String {
+    if cfg!(target_os = "linux")
+        && raw_name.len() >= 15
+        && let Some(path) = exe_path
+        && let Some(file_name) = std::path::Path::new(path)
+            .file_name()
+            .and_then(|s| s.to_str())
+        && file_name.len() > raw_name.len()
+        && file_name
+            .to_ascii_lowercase()
+            .starts_with(&raw_name.to_ascii_lowercase())
+    {
+        return file_name.to_owned();
+    }
+    raw_name.to_owned()
+}
+
 fn derive_icon_key(name: &str, exe_path: Option<&str>) -> Option<String> {
     if let Some(path) = exe_path
         && let Some(stem) = std::path::Path::new(path)
@@ -447,7 +467,14 @@ fn derive_icon_key(name: &str, exe_path: Option<&str>) -> Option<String> {
             .and_then(|s| s.to_str())
             .filter(|s| !s.is_empty())
     {
-        return Some(stem.to_ascii_lowercase());
+        let lower = stem.to_ascii_lowercase();
+        let cleaned = lower
+            .trim_end_matches(".appimage")
+            .trim_end_matches("-appimage");
+        if !cleaned.is_empty() {
+            return Some(cleaned.to_owned());
+        }
+        return Some(lower);
     }
     let trimmed = name.trim();
     if trimmed.is_empty() {
@@ -532,5 +559,22 @@ mod tests {
         assert_eq!(baseline.usage_percent((42, 1000), 99, 4, next), None);
         assert_eq!(baseline.usage_percent((42, 1000), 2100, 8, next), None);
         assert_eq!(baseline.usage_percent((42, 1000), 2100, 4, first), None);
+    }
+
+    #[test]
+    fn restores_truncated_linux_comm_name_from_exe_and_cleans_appimage_key() {
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            full_process_name(
+                "universal-devic",
+                Some("/home/user/bin/universal-device-dashboard")
+            ),
+            "universal-device-dashboard"
+        );
+        assert_eq!(full_process_name("bash", Some("/usr/bin/bash")), "bash");
+        assert_eq!(
+            derive_icon_key("obsidian", Some("/opt/Obsidian.AppImage")),
+            Some("obsidian".into())
+        );
     }
 }

@@ -8,10 +8,11 @@ import type { ReactNode } from 'react';
 import { desktop } from './lib/desktop';
 import { formatTime } from './lib/format';
 import { processIdentity } from './lib/processes';
+import type { ProcessViewMode } from './lib/processes';
 import { defaultPreferences } from './lib/settings';
 import type { Preferences } from './lib/settings';
 import { metricValue, trimHistory } from './lib/telemetry';
-import { ProcessDetail, ProcessTable } from './components/ProcessTable';
+import { ProcessDetail, ProcessTable, ProcessToolbar } from './components/ProcessTable';
 import type { Resource, ResourceData } from './components/ResourceCards';
 import { CpuDetailPage, GpuDetailPage, MemoryDetailPage } from './components/ComputeDetails';
 import { NetworkAdapterDetails, StorageActivityDetails } from './components/IoDetails';
@@ -64,6 +65,12 @@ export function App() {
   const [preferences, setPreferences] = useState(defaultPreferences);
   const [deviceId, setDeviceId] = useState('');
   const [selectedProcess, setSelectedProcess] = useState<string | null>(null);
+  const [processSearch, setProcessSearch] = useState('');
+  const [processViewMode, setProcessViewMode] = useState<ProcessViewMode>('processes');
+  const [processForegroundOnly, setProcessForegroundOnly] = useState(false);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [columnsTrigger, setColumnsTrigger] = useState<{ seq: number; anchor: HTMLElement | null }>({ seq: 0, anchor: null });
+  const [csvExportTrigger, setCsvExportTrigger] = useState(0);
   const [incident, setIncident] = useState<number | null>(null);
   const [initialTime] = useState(Date.now);
   const main = useRef<HTMLElement>(null);
@@ -186,6 +193,14 @@ export function App() {
           <ProcessTable metric={snapshot?.processes} selected={selectedProcess} select={setSelectedProcess}
             cpuUsage={metricValue(snapshot?.cpu)?.usagePercent} memoryUsed={memory?.usedBytes}
             memoryCapacity={memory?.totalBytes}
+            externalHeader
+            search={processSearch}
+            onSearchChange={setProcessSearch}
+            viewMode={processViewMode}
+            foregroundOnly={processForegroundOnly}
+            columnsTrigger={columnsTrigger}
+            csvExportTrigger={csvExportTrigger}
+            onColumnsOpenChange={setColumnsOpen}
             endProcess={canControl ? desktop.requestProcessEnd : undefined}
             executeAction={canControl && typeof desktop.executeProcessAction === 'function'
               ? desktop.executeProcessAction : undefined}
@@ -262,11 +277,24 @@ export function App() {
           </div>
         </header>
         <main ref={main} className={page === 'Processes' ? 'content content-processes' : 'content'} id="main-content">
-          <div className="page-heading">
+          <div className={`page-heading ${page === 'Processes' ? 'process-page-heading' : ''}`}>
             <div className="title-group">
               <h1 ref={heading} tabIndex={-1}>{activeMetric?.title ?? page}</h1>
               {!activeMetric && <p>{pages[page].description}</p>}
             </div>
+            {page === 'Processes' && (
+              <ProcessToolbar
+                search={processSearch}
+                onSearchChange={setProcessSearch}
+                viewMode={processViewMode}
+                onViewModeChange={setProcessViewMode}
+                foregroundOnly={processForegroundOnly}
+                onForegroundOnlyChange={() => setProcessForegroundOnly((v) => !v)}
+                onExportCsv={() => setCsvExportTrigger((n) => n + 1)}
+                columnsOpen={columnsOpen}
+                onColumnsClick={(anchor) => setColumnsTrigger((prev) => ({ seq: prev.seq + 1, anchor }))}
+              />
+            )}
             <div className="freshness">
               {!available ? <StatusBadge>Desktop required</StatusBadge>
                 : connectionError ? <StatusBadge tone="negative">{snapshot ? 'Stale' : 'Connection error'}</StatusBadge>

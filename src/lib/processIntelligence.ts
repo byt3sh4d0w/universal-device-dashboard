@@ -59,7 +59,7 @@ export function classifyProcess(process: Process, childCount: number): ProcessIn
       mayRestart: false,
       recommendation: 'Do not terminate. Managed exclusively by the OS kernel.',
       tone: 'negative',
-      fallbackKind: 'cpu',
+      fallbackKind: 'service',
     };
   }
 
@@ -76,7 +76,7 @@ export function classifyProcess(process: Process, childCount: number): ProcessIn
       mayRestart: false,
       recommendation: 'Active desktop compositor. Terminating may end the graphical session.',
       tone: 'negative',
-      fallbackKind: 'shield',
+      fallbackKind: 'service',
     };
   }
 
@@ -93,7 +93,7 @@ export function classifyProcess(process: Process, childCount: number): ProcessIn
       mayRestart: true,
       recommendation: 'Protected system or dashboard process. Termination is blocked.',
       tone: 'negative',
-      fallbackKind: 'shield',
+      fallbackKind: 'service',
     };
   }
 

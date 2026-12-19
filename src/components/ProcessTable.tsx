@@ -3,7 +3,7 @@ import {
   Cpu, Download, Ellipsis, Search, Shield, Terminal, X,
 } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 import { desktop } from '../lib/desktop';
 import type { ProcessActionKind, ProcessActionReport, ProcessPriority } from '../lib/desktop';
 import { formatBytes, formatPercent, formatRate, formatUptime } from '../lib/format';
@@ -77,11 +77,11 @@ function ProcessIcon({
 }
 
 const ProcessRow = memo(function ProcessRow({
-  id, name, pid, cpuPercent, memoryBytes, diskReadBytesPerSec, diskWriteBytesPerSec,
+  id, name, pid, exePath, cpuPercent, memoryBytes, diskReadBytesPerSec, diskWriteBytesPerSec,
   status, iconKey, isForeground, isProtected, selected, select, visible, capacity,
   memoryPercent, open, icons, depth = 0, hasChildren = false, expanded = false, onToggleTree,
 }:
-  Pick<Process, 'name' | 'pid' | 'cpuPercent' | 'memoryBytes' | 'diskReadBytesPerSec' | 'diskWriteBytesPerSec' | 'status' | 'iconKey' | 'isForeground' | 'isProtected'> & {
+  Pick<Process, 'name' | 'pid' | 'exePath' | 'cpuPercent' | 'memoryBytes' | 'diskReadBytesPerSec' | 'diskWriteBytesPerSec' | 'status' | 'iconKey' | 'isForeground' | 'isProtected'> & {
     id: string;
     selected: boolean;
     select: (id: string | null) => void;
@@ -100,6 +100,7 @@ const ProcessRow = memo(function ProcessRow({
   const diskTotal = diskReadBytesPerSec != null || diskWriteBytesPerSec != null
     ? (diskReadBytesPerSec ?? 0) + (diskWriteBytesPerSec ?? 0)
     : null;
+  const fullTooltip = exePath ? `${name} — ${exePath}` : name;
   return (
     <tr data-selected={selected} onContextMenu={(event) => {
       event.preventDefault();
@@ -117,10 +118,15 @@ const ProcessRow = memo(function ProcessRow({
               {expanded ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
             </button>
           ) : null}
-          <button type="button" className="process-inspect" title={name} aria-label={`Inspect ${name}, PID ${pid}`}
+          <button type="button" className="process-inspect" title={fullTooltip} aria-label={`Inspect ${name}, PID ${pid}`}
             aria-pressed={selected} onClick={() => select(selected ? null : id)}>
-            <ProcessIcon iconKey={iconKey} icons={icons} process={{ pid, startTime: 0, name, cpuPercent, memoryBytes, status, iconKey, isForeground, isProtected }} />
-            <span>{name}</span>
+            <ProcessIcon iconKey={iconKey} icons={icons} process={{ pid, startTime: 0, name, exePath, cpuPercent, memoryBytes, status, iconKey, isForeground, isProtected }} />
+            <span className="process-label">{name}</span>
+            {isProtected && (
+              <span className="process-protected-badge" title="Protected process" aria-label="Protected process">
+                <Shield size={11} aria-hidden="true" />
+              </span>
+            )}
             {isForeground && <span className="count-tag" title="Foreground application">FG</span>}
           </button>
           <button type="button" className="process-row-action" ref={menuButton}
@@ -153,8 +159,101 @@ type PendingConfirm = {
   description: string;
 };
 
+export function ProcessToolbar({
+  search,
+  onSearchChange,
+  viewMode,
+  onViewModeChange,
+  foregroundOnly,
+  onForegroundOnlyChange,
+  onExportCsv,
+  columnsOpen,
+  onColumnsClick,
+  columnsButtonRef,
+}: {
+  search: string;
+  onSearchChange: (value: string) => void;
+  viewMode: ProcessViewMode;
+  onViewModeChange: (mode: ProcessViewMode) => void;
+  foregroundOnly: boolean;
+  onForegroundOnlyChange: () => void;
+  onExportCsv: () => void;
+  columnsOpen: boolean;
+  onColumnsClick: (anchor: HTMLButtonElement) => void;
+  columnsButtonRef?: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <div className="process-header-controls" role="toolbar" aria-label="Process toolbar">
+      <label className="search-control process-header-search">
+        <Search size={15} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Search processes"
+          placeholder="Search by name, PID, or user"
+          value={search}
+          onChange={(event) => onSearchChange(event.currentTarget.value)}
+        />
+      </label>
+      <div className="process-toolbar-actions">
+        <div className="segmented-control" role="group" aria-label="Process view mode">
+          {([
+            ['processes', 'Processes'],
+            ['applications', 'Applications'],
+            ['tree', 'Tree'],
+          ] as const).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              className={viewMode === mode ? 'nav-active' : undefined}
+              aria-pressed={viewMode === mode}
+              onClick={() => onViewModeChange(mode)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="process-columns-button"
+          aria-pressed={foregroundOnly}
+          onClick={onForegroundOnlyChange}
+          title="Show foreground applications only"
+        >
+          FG only
+        </button>
+        <button
+          type="button"
+          className="process-columns-button"
+          onClick={onExportCsv}
+          title="Export visible processes to CSV"
+        >
+          <Download size={14} aria-hidden="true" /> CSV
+        </button>
+        <button
+          type="button"
+          ref={columnsButtonRef}
+          className="process-columns-button"
+          aria-haspopup="dialog"
+          aria-expanded={columnsOpen}
+          onClick={(event) => onColumnsClick(event.currentTarget)}
+        >
+          <Columns3 size={16} aria-hidden="true" /> Columns
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ProcessTable({
   metric, selected, select, cpuUsage, memoryUsed, memoryCapacity, endProcess, executeAction, openLocation,
+  externalHeader = false,
+  search: controlledSearch,
+  onSearchChange,
+  viewMode: controlledViewMode,
+  foregroundOnly: controlledForegroundOnly,
+  columnsTrigger,
+  csvExportTrigger,
+  onColumnsOpenChange,
 }: {
   metric?: Metric<Process[]>;
   selected: string | null;
@@ -165,11 +264,23 @@ export function ProcessTable({
   endProcess?: (pid: number, startTime: number) => Promise<boolean>;
   executeAction?: (pid: number, startTime: number, action: ProcessActionKind, priority?: ProcessPriority) => Promise<ProcessActionReport>;
   openLocation?: (pid: number, startTime: number) => Promise<void>;
+  externalHeader?: boolean;
+  search?: string;
+  onSearchChange?: (value: string) => void;
+  viewMode?: ProcessViewMode;
+  foregroundOnly?: boolean;
+  columnsTrigger?: { seq: number; anchor: HTMLElement | null };
+  csvExportTrigger?: number;
+  onColumnsOpenChange?: (open: boolean) => void;
 }) {
   const processes = metricValue(metric) ?? emptyProcesses;
-  const [viewMode, setViewMode] = useState<ProcessViewMode>('processes');
-  const [foregroundOnly, setForegroundOnly] = useState(false);
-  const [search, setSearch] = useState('');
+  const [localViewMode, setLocalViewMode] = useState<ProcessViewMode>('processes');
+  const [localForegroundOnly, setLocalForegroundOnly] = useState(false);
+  const [localSearch, setLocalSearch] = useState('');
+  const viewMode = controlledViewMode ?? localViewMode;
+  const foregroundOnly = controlledForegroundOnly ?? localForegroundOnly;
+  const search = controlledSearch ?? localSearch;
+  const setSearch = onSearchChange ?? setLocalSearch;
   const [sort, setSort] = useState<ProcessSort>({ column: 'cpuPercent', direction: 'desc' });
   const [visible, setVisible] = useState(() => new Set<SortColumn>(['name', 'cpuPercent', 'memoryBytes', 'pid', 'status']));
   const [memoryPercent, setMemoryPercent] = useState(false);
@@ -184,6 +295,8 @@ export function ProcessTable({
   const columnsButton = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const cancelConfirmButton = useRef<HTMLButtonElement>(null);
+  const lastColumnsSeq = useRef(0);
+  const lastCsvSeq = useRef(0);
   const deferredSearch = useDeferredValue(search);
 
   const filtered = useMemo(
@@ -260,13 +373,47 @@ export function ProcessTable({
 
   const closePopup = useCallback((restoreFocus: boolean) => {
     setPopup(null);
+    onColumnsOpenChange?.(false);
     if (restoreFocus) (popup?.trigger.isConnected ? popup.trigger : columnsButton.current)?.focus();
-  }, [popup]);
+  }, [popup, onColumnsOpenChange]);
+
+  useEffect(() => {
+    if (!columnsTrigger || columnsTrigger.seq === lastColumnsSeq.current) return;
+    lastColumnsSeq.current = columnsTrigger.seq;
+    if (popup?.kind === 'columns') {
+      closePopup(true);
+    } else if (columnsTrigger.anchor) {
+      setPopup({ ...below(columnsTrigger.anchor), kind: 'columns' });
+      onColumnsOpenChange?.(true);
+    }
+  }, [columnsTrigger, popup, closePopup, onColumnsOpenChange]);
+
+  const exportCsv = useCallback(() => {
+    const content = exportProcessesCsv(filtered);
+    const blob = new Blob([content], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'udd-processes.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+    setNotice(`Exported ${filtered.length} processes to CSV.`);
+  }, [filtered]);
+
+  useEffect(() => {
+    if (!csvExportTrigger || csvExportTrigger === lastCsvSeq.current) return;
+    lastCsvSeq.current = csvExportTrigger;
+    exportCsv();
+  }, [csvExportTrigger, exportCsv]);
 
   function resetScroll() {
     if (scroller.current) scroller.current.scrollTop = 0;
     setScrollTop(0);
   }
+
+  useEffect(() => {
+    resetScroll();
+  }, [viewMode, foregroundOnly, deferredSearch]);
 
   function sortColumn(column: SortColumn) {
     setSort((previous) => ({
@@ -334,20 +481,6 @@ export function ProcessTable({
     setConfirming({ target: targetProc, action, label, description });
   }
 
-  function downloadExport(format: 'csv' | 'json') {
-    const content = format === 'csv'
-      ? exportProcessesCsv(filtered)
-      : JSON.stringify(filtered, null, 2);
-    const blob = new Blob([content], { type: format === 'csv' ? 'text/csv' : 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `udd-processes.${format}`;
-    link.click();
-    URL.revokeObjectURL(url);
-    setNotice(`Exported ${filtered.length} processes to ${format.toUpperCase()}.`);
-  }
-
   return (
     <Panel
       title="Running processes"
@@ -356,62 +489,23 @@ export function ProcessTable({
         ? `${filtered.length.toLocaleString()} of ${processes.length.toLocaleString()} processes`
         : `${processes.length.toLocaleString()} processes`}</span>}
     >
-      <div className="process-toolbar">
-        <label className="search-control">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Search processes"
-            placeholder="Search by name, PID, or user"
-            value={search}
-            onChange={(event) => { setSearch(event.currentTarget.value); resetScroll(); }}
-          />
-        </label>
-        <div className="process-toolbar-actions">
-          <div className="segmented-control" role="group" aria-label="Process view mode">
-            {([
-              ['processes', 'Processes'],
-              ['applications', 'Applications'],
-              ['tree', 'Tree'],
-            ] as const).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                className={viewMode === mode ? 'nav-active' : undefined}
-                aria-pressed={viewMode === mode}
-                onClick={() => { setViewMode(mode); resetScroll(); }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="process-columns-button"
-            aria-pressed={foregroundOnly}
-            onClick={() => { setForegroundOnly((v) => !v); resetScroll(); }}
-            title="Show foreground applications only"
-          >
-            FG only
-          </button>
-          <button
-            type="button"
-            className="process-columns-button"
-            onClick={() => downloadExport('csv')}
-            title="Export visible processes to CSV"
-          >
-            <Download size={14} aria-hidden="true" /> CSV
-          </button>
-          <button className="process-columns-button" type="button" ref={columnsButton} aria-haspopup="dialog"
-            aria-expanded={popup?.kind === 'columns'}
-            onClick={(event) => {
-              if (popup?.kind === 'columns') closePopup(true);
-              else setPopup({ ...below(event.currentTarget), kind: 'columns' });
-            }}>
-            <Columns3 size={16} aria-hidden="true" /> Columns
-          </button>
-        </div>
-      </div>
+      {!externalHeader && (
+        <ProcessToolbar
+          search={search}
+          onSearchChange={setSearch}
+          viewMode={viewMode}
+          onViewModeChange={setLocalViewMode}
+          foregroundOnly={foregroundOnly}
+          onForegroundOnlyChange={() => setLocalForegroundOnly((v) => !v)}
+          onExportCsv={exportCsv}
+          columnsOpen={popup?.kind === 'columns'}
+          columnsButtonRef={columnsButton}
+          onColumnsClick={(anchor) => {
+            if (popup?.kind === 'columns') closePopup(true);
+            else setPopup({ ...below(anchor), kind: 'columns' });
+          }}
+        />
+      )}
       {confirming && (
         <div className="notice notice-warning" role="alertdialog" aria-labelledby="confirm-action-title">
           <div>
@@ -454,8 +548,9 @@ export function ProcessTable({
         <table className="data-table process-table">
           <thead onContextMenu={(event) => {
             event.preventDefault();
-            if (columnsButton.current) setPopup({
-              kind: 'columns', x: event.clientX, y: event.clientY, trigger: columnsButton.current,
+            const anchor = columnsButton.current ?? columnsTrigger?.anchor;
+            if (anchor) setPopup({
+              kind: 'columns', x: event.clientX, y: event.clientY, trigger: anchor,
             });
           }}>
             <tr>
@@ -491,6 +586,7 @@ export function ProcessTable({
                   id={id}
                   name={group.processCount > 1 ? `${group.name} (${group.processCount})` : group.name}
                   pid={group.primary.pid}
+                  exePath={group.primary.exePath}
                   cpuPercent={group.cpuPercent}
                   memoryBytes={group.memoryBytes}
                   diskReadBytesPerSec={group.diskReadBytesPerSec}
@@ -702,7 +798,12 @@ export function ProcessDetail({
     <Panel title="Process details" action={dismiss} className="process-detail">
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
         {cachedIcon ? <img src={cachedIcon} alt="" width={20} height={20} style={{ objectFit: 'contain' }} /> : <ProcessIcon iconKey={process.iconKey} icons={{}} process={process} />}
-        <h3 style={{ margin: 0 }}>{process.name}</h3>
+        <h3 style={{ margin: 0 }} title={process.exePath ? `${process.name} — ${process.exePath}` : process.name}>{process.name}</h3>
+        {process.isProtected && (
+          <span className="process-protected-badge" title="Protected process" aria-label="Protected process">
+            <Shield size={13} aria-hidden="true" />
+          </span>
+        )}
       </div>
 
       <div className="process-detail-section">
