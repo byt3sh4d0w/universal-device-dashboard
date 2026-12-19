@@ -77,7 +77,20 @@ jobs:
           workspaces: src-tauri
       - run: npm ci && npm run build
       - name: Build NSIS and MSI
-        run: npm run tauri -- build --bundles nsis,msi
+        shell: bash
+        run: |
+          npm run tauri -- build --bundles nsis
+          VER="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then VER="${{ inputs.tag }}"; fi
+          MSI_VER="${VER#v}"
+          if echo "$MSI_VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-[a-zA-Z]'; then
+            BASE="$(echo "$MSI_VER" | cut -d- -f1)"
+            RC_NUM="$(echo "$MSI_VER" | grep -oE '[0-9]+$' || echo 0)"
+            MSI_VER="${BASE}-${RC_NUM}"
+          fi
+          printf '{"version":"%s"}\n' "$MSI_VER" > msi-version.json
+          npm run tauri -- build --bundles msi --config msi-version.json
+          rm -f msi-version.json
       - name: Stage Windows artifacts
         shell: bash
         run: |
