@@ -1,0 +1,38 @@
+name: Publish v0.4.0-rc.1 AppImage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  attach-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download existing Linux AppImage artifact
+        run: |
+          mkdir -p out
+          gh run download 50516410087 --name linux-x86_64 --dir out
+          ls -lh out/
+
+      - name: Verify AppImage SHA-256
+        run: |
+          echo "aa9564c74b349ba0c90736f11e12d560f2f607842a142d4a72b6b9482a1bc6ad  out/Universal-Device-Dashboard-v0.4.0-rc.1-linux-x86_64.AppImage" | sha256sum -c -
+
+      - name: Upload AppImage to existing draft release
+        run: |
+          gh release upload v0.4.0-rc.1 out/Universal-Device-Dashboard-v0.4.0-rc.1-linux-x86_64.AppImage --clobber
+
+      - name: Verify all 7 assets and publish prerelease
+        run: |
+          COUNT=$(gh release view v0.4.0-rc.1 --json assets --jq '.assets | length')
+          echo "Asset count: $COUNT"
+          test "$COUNT" -eq 7
+          gh release edit v0.4.0-rc.1 --draft=false --prerelease --title "Universal Device Dashboard v0.4.0-rc.1"
+          gh release view v0.4.0-rc.1 --json url,tagName,name,isDraft,isPrerelease,publishedAt,assets --jq '{url:.url,tagName:.tagName,name:.name,isDraft:.isDraft,isPrerelease:.isPrerelease,publishedAt:.publishedAt,assets:[.assets[]|{name:.name,size:.size,url:.url}]}'
